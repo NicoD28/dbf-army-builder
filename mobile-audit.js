@@ -168,12 +168,29 @@ const AUDIT = `(() => {
     }
   }
 
-  // 7. hauteur totale : combien de defilement pour l'armee ouverte
+  // 7. en pile, chaque valeur doit etre calee sous son etiquette : l'etiquette
+  //    est un ::before en absolute left:0, la valeur doit partir du meme bord
+  const desalignees = [];
+  if (carte) {
+    [carte.querySelector(".row"), carte.querySelector(".sub-row")].forEach(bloc => {
+      if (!bloc) return;
+      bloc.querySelectorAll("[data-label]").forEach(cell => {
+        const gauche = cell.getBoundingClientRect().left;
+        const val = cell.querySelector(".badge, .mini, .qty, input") || cell;
+        const ecart = Math.round(val.getBoundingClientRect().left - gauche);
+        if (Math.abs(ecart) > 2) {
+          desalignees.push(cell.getAttribute("data-label") + " (" + ecart + "px)");
+        }
+      });
+    });
+  }
+
+  // 8. hauteur totale : combien de defilement pour l'armee ouverte
   const hauteur = document.documentElement.scrollHeight;
 
   return JSON.stringify({ vw, sw, deborde, petites: petites.slice(0, 10),
     nbPetites: petites.length, nbInteractifs: interactifs.length,
-    zoomants, mq, app, croix, hauteur });
+    zoomants, mq, app, croix, desalignees, hauteur });
 })()`;
 
 /* ------------------------------------------------------------------ */
@@ -274,6 +291,8 @@ const AUDIT = `(() => {
     ok("compteurs et jauge restent visibles",
       r.entete.compteurs && r.entete.jauge,
       `compteurs=${r.entete.compteurs} jauge=${r.entete.jauge}`);
+    ok("chaque valeur est calee sous son etiquette",
+      r.desalignees.length === 0, r.desalignees.join(", "));
     ok("croix de suppression en haut a droite de la tuile",
       r.croix && r.croix.duHaut < 24 && r.croix.duDroit < 24 && !r.croix.chevauche,
       r.croix ? `${r.croix.duHaut}px du haut, ${r.croix.duDroit}px du droit` +

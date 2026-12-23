@@ -702,6 +702,10 @@ textarea.input {
 }
 .troop-card.mythic .badge { background: color-mix(in srgb, var(--mythic) 9%, transparent); }
 
+/* Colonne Pts / Modificateur. En classe et non en style inline : un style
+   inline ne peut pas être réaligné par la feuille mobile. */
+.c-pts { text-align: center; }
+
 .minmax {
   display: flex;
   align-items: center;
@@ -1057,8 +1061,13 @@ textarea.input {
     text-transform: uppercase;
     color: var(--text-faint);
   }
+  /* En pile, chaque étiquette est posée au bord gauche de sa cellule : la
+     valeur doit l'être aussi, sinon elle flotte au centre sous un libellé
+     calé à gauche. Quantité et Sous-total l'étaient déjà. */
   .qty { margin: 0; }
   .row-total { text-align: left; }
+  .minmax { justify-content: flex-start; }
+  .c-pts { text-align: left; }
 
   /* La croix de suppression se retrouvait seule sur une rangée en bas de la
      tuile, loin de ce qu'elle supprime. On la sort du flux de la grille pour
@@ -1758,7 +1767,7 @@ function troopRowHtml(t, tIdx) {
             aria-label="Troop type" aria-expanded="false">
         </div>
         <div class="minmax" data-label="Min–Max">${minmax}</div>
-        <div style="text-align:center" data-label="Points"><span class="badge">${t.cost} pts</span></div>
+        <div class="c-pts" data-label="Points"><span class="badge">${t.cost} pts</span></div>
         <div data-label="Quantity">
           <div class="qty">
             <button class="qty-btn" onclick="changeTroopQty(${tIdx}, -1)"
@@ -1808,7 +1817,7 @@ function subRowHtml(t, tIdx, s, sIdx) {
       </div>
       <div class="c-type">${typeField}</div>
       <div class="minmax" data-label="Min–Max">${minmax}</div>
-      <div style="text-align:center" data-label="Modifier"><span class="badge">${formatMod(s.mod)} pts</span></div>
+      <div class="c-pts" data-label="Modifier"><span class="badge">${formatMod(s.mod)} pts</span></div>
       <div data-label="Quantity">
         <div class="qty">
           <button class="qty-btn" onclick="changeSubQty(${tIdx}, ${sIdx}, -1)"
