@@ -361,6 +361,15 @@ body {
   padding: 0;
   flex: none;
 }
+/* Taille du picto pilotée ici et non par les attributs width/height du SVG :
+   le CSS l'emporte sur un attribut de présentation, donc l'icône peut suivre
+   la taille du bouton d'un thème ou d'une densité à l'autre. */
+.btn-icon svg {
+  display: block;
+  flex: none;          /* element flex : sans ça il se laisse comprimer */
+  width: 19px;
+  height: 19px;
+}
 
 .btn-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 
@@ -1010,6 +1019,12 @@ textarea.input {
   .qty-val { min-width: 32px; font-size: 15px; }
   .del { width: 34px; height: 34px; font-size: 18px; }
   .btn { height: 40px; padding: 0 14px; font-size: 13.5px; }
+  /* .btn impose 40px de haut ET 14px de marge latérale au doigt. Cette règle
+     étant déclarée après .btn-icon et de même spécificité, elle écrasait son
+     padding:0 : il ne restait que 12px de contenu et le SVG s'y comprimait
+     (mesuré 10px de large pour 23 de haut). D'où padding remis à zéro ici. */
+  .btn-icon { width: 40px; padding: 0; }
+  .btn-icon svg { width: 23px; height: 23px; }
   .add-sub { padding: 12px 14px; font-size: 13px; }
   /* .cell-input.sm declare height:27px avec deux classes : il faut le citer
      explicitement, sinon la regle a une classe ci-dessous ne s'applique pas. */

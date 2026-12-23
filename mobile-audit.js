@@ -185,12 +185,31 @@ const AUDIT = `(() => {
     });
   }
 
-  // 8. hauteur totale : combien de defilement pour l'armee ouverte
+  // 8. le picto du bouton de theme : un SVG est un element flex et se laisse
+  //    comprimer si le bouton manque de place (deja arrive : 10px de large
+  //    pour 23 de haut, a cause d'un padding herite de .btn)
+  let icone = null;
+  const btnTheme = document.getElementById("themeBtn");
+  if (btnTheme) {
+    const b = btnTheme.getBoundingClientRect();
+    const svg = btnTheme.querySelector("svg");
+    if (svg) {
+      const s = svg.getBoundingClientRect();
+      icone = {
+        bouton: Math.round(b.width) + "x" + Math.round(b.height),
+        picto: Math.round(s.width) + "x" + Math.round(s.height),
+        carre: Math.abs(s.width - s.height) <= 1,
+        ratio: Math.round(s.width / b.width * 100),
+      };
+    }
+  }
+
+  // 9. hauteur totale : combien de defilement pour l'armee ouverte
   const hauteur = document.documentElement.scrollHeight;
 
   return JSON.stringify({ vw, sw, deborde, petites: petites.slice(0, 10),
     nbPetites: petites.length, nbInteractifs: interactifs.length,
-    zoomants, mq, app, croix, desalignees, hauteur });
+    zoomants, mq, app, croix, desalignees, icone, hauteur });
 })()`;
 
 /* ------------------------------------------------------------------ */
@@ -291,6 +310,10 @@ const AUDIT = `(() => {
     ok("compteurs et jauge restent visibles",
       r.entete.compteurs && r.entete.jauge,
       `compteurs=${r.entete.compteurs} jauge=${r.entete.jauge}`);
+    ok("picto du bouton de theme lisible et non comprime",
+      r.icone && r.icone.carre && r.icone.ratio >= 45 && r.icone.ratio <= 65,
+      r.icone ? `bouton ${r.icone.bouton}, picto ${r.icone.picto} (${r.icone.ratio}%)`
+              : "picto introuvable");
     ok("chaque valeur est calee sous son etiquette",
       r.desalignees.length === 0, r.desalignees.join(", "));
     ok("croix de suppression en haut a droite de la tuile",
