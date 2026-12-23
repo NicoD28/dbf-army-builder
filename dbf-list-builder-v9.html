@@ -30,15 +30,20 @@
    Design tokens
    ============================================================ */
 :root {
-  --bg:            #f5f6f8;
+  /* Fond volontairement plus profond que le blanc des surfaces : à #f5f6f8 le
+     rapport fond/bouton tombait à 1,08:1, les boutons se fondaient dans la
+     page. #e6e9f0 porte ce rapport à 1,22:1 sans assombrir l'ensemble. */
+  --bg:            #e6e9f0;
   --surface:       #ffffff;
-  --surface-2:     #f2f4f7;
-  --surface-3:     #e9edf2;
-  --border:        #e3e7ec;
-  --border-strong: #cdd4dd;
+  --surface-2:     #f1f3f7;
+  --surface-3:     #dfe5ee;
+  --border:        #d7dde6;
+  --border-strong: #b6bfcd;
   --text:          #15181d;
-  --text-muted:    #656e7c;
-  --text-faint:    #8e97a4;
+  --text-muted:    #5c6573;
+  /* #8e97a4 tombait à 2,43:1 sur le fond assombri. #6b7483 tient 3,88:1 sur
+     le fond ET 4,72:1 sur le blanc des cartes, où il sert aussi. */
+  --text-faint:    #6b7483;
 
   /* Bleu franc : l'ancien indigo était trop proche du violet « mythique »
      (~30° de teinte d'écart), les deux boutons d'ajout se confondaient. */
@@ -79,11 +84,11 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg:            #0c0e12;
-    --surface:       #15181f;
-    --surface-2:     #1b1f27;
-    --surface-3:     #232833;
-    --border:        #262b35;
-    --border-strong: #39404d;
+    --surface:       #1e222c;
+    --surface-2:     #262b36;
+    --surface-3:     #2f3542;
+    --border:        #323845;
+    --border-strong: #4a5262;
     --text:          #e9ebef;
     --text-muted:    #98a1b0;
     --text-faint:    #767f8d;
@@ -115,11 +120,11 @@
 
 :root[data-theme="dark"] {
   --bg:            #0c0e12;
-  --surface:       #15181f;
-  --surface-2:     #1b1f27;
-  --surface-3:     #232833;
-  --border:        #262b35;
-  --border-strong: #39404d;
+  --surface:       #1e222c;
+  --surface-2:     #262b36;
+  --surface-3:     #2f3542;
+  --border:        #323845;
+  --border-strong: #4a5262;
   --text:          #e9ebef;
   --text-muted:    #98a1b0;
   --text-faint:    #767f8d;
@@ -544,12 +549,14 @@ textarea.input {
 .collapse-btn:hover { background: var(--surface-3); color: var(--text); }
 .group.collapsed .collapse-btn { transform: rotate(-90deg); }
 
+/* Les titres de section sont posés à même le fond de page, sans carte pour
+   les porter : à --text-muted ils s'effaçaient. Pleine couleur de texte. */
 .group-title {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .07em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text);
 }
 .group.mythic .group-title { color: var(--mythic); }
 
@@ -626,19 +633,31 @@ textarea.input {
   padding: 10px 14px;
 }
 
+/* Trait franc entre l'unité et ses options : c'est la rupture hiérarchique
+   la plus forte de la carte, elle doit se lire sans effort. */
 .subs {
-  border-top: 1px dashed var(--border);
+  border-top: 2px solid var(--border-strong);
   padding: 4px 14px 10px;
 }
-.troop-card.mythic .subs { border-top-color: var(--mythic-border); }
+.troop-card.mythic .subs { border-top-color: var(--mythic); }
+
+/* Sans aucune option, ce trait ne sépare rien : il ne reste qu'à détacher
+   discrètement le bouton d'ajout du corps de la carte. */
+.subs.vide,
+.troop-card.mythic .subs.vide {
+  border-top: 1px dashed var(--border);
+}
 
 .sub-row {
   display: grid;
   grid-template-columns: var(--cols);
   gap: 10px;
   align-items: center;
-  padding: 5px 0;
+  padding: 7px 0;
 }
+/* Filet plus léger entre deux options : même famille, séparation secondaire. */
+.sub-row + .sub-row { border-top: 1px solid var(--border); }
+.troop-card.mythic .sub-row + .sub-row { border-top-color: var(--mythic-border); }
 
 .tree {
   display: flex;
@@ -1797,7 +1816,7 @@ function troopRowHtml(t, tIdx) {
           <button class="del" onclick="removeTroop(${tIdx})" title="Delete unit" aria-label="Delete unit">&times;</button>
         </div>
       </div>
-      <div class="subs">
+      <div class="subs${t.subs.length ? "" : " vide"}">
         ${subs}
         <button class="add-sub" onclick="addSubOption(${tIdx})">+ Add option / modifier</button>
       </div>
