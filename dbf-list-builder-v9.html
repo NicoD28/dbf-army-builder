@@ -981,7 +981,8 @@ textarea.input {
      sur input (0,0,1), un sélecteur d'élément seul laisserait les champs
      de métadonnées à 13px. */
   input, textarea, select,
-  .input, .select, .cell-input, .minmax .mini, .preview-out {
+  .input, .select, .preview-out, .minmax .mini,
+  .cell-input, .cell-input.name, .cell-input.sm {
     font-size: 16px;
   }
 
@@ -1004,11 +1005,19 @@ textarea.input {
   .qty-val { min-width: 32px; font-size: 15px; }
   .del { width: 34px; height: 34px; font-size: 18px; }
   .btn { height: 40px; padding: 0 14px; font-size: 13.5px; }
-  .add-sub { padding: 9px 12px; font-size: 13px; }
-  .cell-input { height: 38px; }
+  .add-sub { padding: 12px 14px; font-size: 13px; }
+  /* .cell-input.sm declare height:27px avec deux classes : il faut le citer
+     explicitement, sinon la regle a une classe ci-dessous ne s'applique pas. */
+  .cell-input { height: 44px; }
+  .cell-input.sm { height: 40px; }
   .minmax .mini { width: 52px; height: 34px; }
   .input { height: 40px; }
   .select { height: 40px; }
+
+  /* Lien du sous-titre : il est dans une phrase, donc exempté du minimum de
+     44px (WCAG 2.5.8, exception « inline »). On l'amène quand même au-dessus
+     de 24px de haut, sans casser le flux du texte. */
+  .brand-text a { display: inline-block; padding: 6px 2px; }
 
   /* le survol n'existe pas au doigt : il resterait « collé » après un appui */
   .troop-card:hover { box-shadow: var(--shadow-sm); }
