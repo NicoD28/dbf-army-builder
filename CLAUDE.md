@@ -131,7 +131,14 @@ v9 is touch-ready but **not yet hosted**, which is the actual blocker: a phone c
 
 `sw.js` is stale-while-revalidate: cached response first (instant start, works with no signal), network refresh in the background, so an updated `dbf-armies.js` on the server appears on the *next* load. Bump `CACHE_VERSION` to force every device onto a fresh cache; the old one is deleted on activate. `install` tolerates a missing file rather than failing the whole `addAll`.
 
-**The trap:** adding a file to the page without adding it to `SHELL` means it is missing offline, and nobody notices until they have no signal. `tests.js` cross-checks every `src`/`href` in the page against the cache list, and runs `sw.js` in a sandbox with stubbed `caches`/`fetch` to verify install, purge-on-activate, and the three fetch branches. Chrome headless cannot verify this end-to-end: it exits before the worker finishes installing, and driving its lifecycle needs the DevTools protocol.
+**Two bugs that cost an afternoon, both now pinned by tests:**
+
+- `event.waitUntil(fromNetwork)` is **mandatory**. Without it the browser may stop the worker the moment the cached response is delivered, killing the in-flight revalidation before `cache.put` lands — so the cache never updates and reloading never helps, however many times. Mobile is worst-hit: workers are stopped aggressively to save battery.
+- The background fetch uses `{ cache: "no-cache" }`. GitHub Pages sends `Cache-Control: max-age=600`, so a plain `fetch` can be answered by the browser's own HTTP cache and re-store the stale copy.
+
+Adding a file to the page without adding it to `SHELL` means it is missing offline, and nobody notices until they have no signal — `tests.js` cross-checks every `src`/`href` against the cache list, and runs `sw.js` in a sandbox with stubbed `caches`/`fetch` to verify install, purge-on-activate, the three fetch branches, and that `waitUntil` is called for every served request.
+
+> **Headless Chrome cannot test this.** In this environment `caches.open()` fails outright with `UnknownError: Unexpected internal error` — `localStorage` and `indexedDB` work, the quota reports 10 GB, but CacheStorage is unavailable, so the worker goes `installing → redundant` and never registers. Don't conclude the service worker is broken from a headless run; verify on a real browser or by reading the code. The CDP `ServiceWorker` domain (`ServiceWorker.enable`, then `workerErrorReported`) is what surfaces the real reason — page-level `Log`/`Runtime` events show nothing, because the failure happens in the worker's own target.
 
 ### Publishing
 

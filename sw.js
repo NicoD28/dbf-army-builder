@@ -12,7 +12,9 @@
 // Pour forcer tous les appareils a repartir d'un cache neuf, incrementer
 // CACHE_VERSION : l'ancien cache est supprime a l'activation.
 
-const CACHE_VERSION = "dbf-v1";
+// v2 : repart d'un cache neuf pour purger les installations piegees par
+// l'absence de waitUntil (voir le gestionnaire fetch plus bas).
+const CACHE_VERSION = "dbf-v2";
 
 const SHELL = [
   "./dbf-list-builder-v9.html",
@@ -56,12 +58,24 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     caches.open(CACHE_VERSION).then(cache =>
       cache.match(request).then(cached => {
-        const fromNetwork = fetch(request)
+        // "no-cache" force une revalidation conditionnelle aupres du serveur
+        // (If-None-Match). Sans ca, GitHub Pages renvoie Cache-Control:
+        // max-age=600 et cette requete d'arriere-plan pouvait etre satisfaite
+        // par le cache HTTP du navigateur, donc reconduire la version perimee.
+        const fromNetwork = fetch(request, { cache: "no-cache" })
           .then(response => {
             if (response && response.ok) cache.put(request, response.clone());
             return response;
           })
           .catch(() => cached);          // hors-ligne : on se rabat sur le cache
+
+        // waitUntil est INDISPENSABLE : sans lui, le navigateur peut arreter le
+        // service worker des que la reponse du cache est delivree, ce qui tue la
+        // requete en vol avant son cache.put. La mise a jour n'arrivait alors
+        // jamais — recharger ne changeait rien, surtout sur mobile ou les
+        // workers sont arretes agressivement pour economiser la batterie.
+        event.waitUntil(fromNetwork);
+
         return cached || fromNetwork;    // cache d'abord, reseau en arriere-plan
       })
     )

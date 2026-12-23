@@ -575,6 +575,15 @@ function pwaSuite() {
   section("Service worker");
   const sw = read("sw.js");
   check("version de cache déclarée", /CACHE_VERSION\s*=\s*"/.test(sw));
+  // Sans waitUntil, le navigateur peut arrêter le worker dès que la réponse du
+  // cache est délivrée, ce qui tue la requête de rafraîchissement en vol : la
+  // mise à jour n'arrive alors JAMAIS, quel que soit le nombre de rechargements.
+  check("la requête d'arrière-plan est protégée par waitUntil",
+    /event\.waitUntil\(fromNetwork\)/.test(sw));
+  // Sans "no-cache", cette même requête peut être servie par le cache HTTP du
+  // navigateur (GitHub Pages renvoie max-age=600) et reconduire la version périmée.
+  check("la requête d'arrière-plan revalide auprès du serveur",
+    /fetch\(request,\s*\{\s*cache:\s*"no-cache"\s*\}\)/.test(sw));
   check("ancien cache purgé à l'activation", sw.includes("caches.delete"));
   check("les requêtes non-GET sont ignorées", sw.includes('request.method !== "GET"'));
   check("les origines tierces sont ignorées", sw.includes("self.location.origin"));
@@ -688,9 +697,16 @@ function swRuntimeSuite() {
       check("le cache courant est conservé", stores.has(cacheName));
 
       section("Stratégie de réponse");
+      // waitUntil est capturé : sans lui le navigateur peut arrêter le worker
+      // avant que la requête de rafraîchissement ait mis le cache à jour.
+      let prolonge = 0;
       const run = request => {
         let responded;
-        handlers.fetch({ request, respondWith: p => { responded = p; } });
+        handlers.fetch({
+          request,
+          respondWith: p => { responded = p; },
+          waitUntil: () => { prolonge++; },
+        });
         return responded;
       };
 
@@ -708,6 +724,8 @@ function swRuntimeSuite() {
         check("hors-ligne et hors cache : pas de plantage", o === undefined || o === null || !!o);
         check("une ressource inconnue est récupérée puis mise en cache",
           f && f.ok === true && stores.get(cacheName).has(ORIGIN + "/nouveau.js"));
+        check("chaque réponse prolonge la vie du worker (waitUntil)",
+          prolonge === 3, prolonge + " appels pour 3 requêtes servies");
         return r.result();
       });
     });
