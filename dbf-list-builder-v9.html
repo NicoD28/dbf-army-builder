@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DBF Army List Builder — De Bellis Fantasiae</title>
+
+<!-- Installation sur l'écran d'accueil et usage hors-ligne.
+     Sans effet en file:// : le manifest et le service worker exigent http(s). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DBF Builder">
+<script>
+  // Appliquer le thème avant le premier rendu pour éviter un flash de couleur
+  (function () {
+    try {
+      var t = localStorage.getItem("dbf_theme_v1");
+      if (!t) t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  })();
+</script>
+<style>
+/* ============================================================
+   Design tokens
+   ============================================================ */
+:root {
+  --bg:            #f5f6f8;
+  --surface:       #ffffff;
+  --surface-2:     #f2f4f7;
+  --surface-3:     #e9edf2;
+  --border:        #e3e7ec;
+  --border-strong: #cdd4dd;
+  --text:          #15181d;
+  --text-muted:    #656e7c;
+  --text-faint:    #8e97a4;
+
+  /* Bleu franc : l'ancien indigo était trop proche du violet « mythique »
+     (~30° de teinte d'écart), les deux boutons d'ajout se confondaient. */
+  --accent:        #2563eb;
+  --accent-hover:  #1d4ed8;
+  --accent-soft:   #eff6ff;
+  --accent-text:   #ffffff;
+
+  --mythic:        #7c3aed;
+  --mythic-soft:   #f6f3ff;
+  --mythic-border: #ddd2fb;
+  --mythic-hover:  #6d28d9;
+
+  --ok:            #15803d;
+  --ok-soft:       #effbf3;
+  --danger:        #dc2626;
+  --danger-soft:   #fef3f2;
+  --danger-border: #f8cfcb;
+  --warn:          #b45309;
+  --warn-soft:     #fffaeb;
+  --warn-border:   #fbe3b0;
+
+  --shadow-sm: 0 1px 2px rgba(16, 22, 32, .05);
+  --shadow-md: 0 1px 2px rgba(16, 22, 32, .05), 0 6px 16px -6px rgba(16, 22, 32, .10);
+  --shadow-lg: 0 2px 4px rgba(16, 22, 32, .05), 0 16px 32px -12px rgba(16, 22, 32, .18);
+
+  --r-sm: 6px;
+  --r-md: 9px;
+  --r-lg: 13px;
+
+  --cols: minmax(150px, 2fr) minmax(180px, 2.1fr) 108px 76px 122px 86px 34px;
+
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            #0c0e12;
+    --surface:       #15181f;
+    --surface-2:     #1b1f27;
+    --surface-3:     #232833;
+    --border:        #262b35;
+    --border-strong: #39404d;
+    --text:          #e9ebef;
+    --text-muted:    #98a1b0;
+    --text-faint:    #767f8d;
+
+    --accent:        #60a5fa;
+    --accent-hover:  #93c5fd;
+    --accent-soft:   #11243f;
+    --accent-text:   #0c0e12;
+
+    --mythic:        #a78bfa;
+    --mythic-soft:   #231b3c;
+    --mythic-border: #3b2f63;
+    --mythic-hover:  #c4b5fd;
+
+    --ok:            #4ade80;
+    --ok-soft:       #10241a;
+    --danger:        #f87171;
+    --danger-soft:   #2a1517;
+    --danger-border: #552a2c;
+    --warn:          #fbbf24;
+    --warn-soft:     #2a2111;
+    --warn-border:   #553f14;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 16px -6px rgba(0, 0, 0, .55);
+    --shadow-lg: 0 2px 4px rgba(0, 0, 0, .4), 0 16px 32px -12px rgba(0, 0, 0, .7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg:            #0c0e12;
+  --surface:       #15181f;
+  --surface-2:     #1b1f27;
+  --surface-3:     #232833;
+  --border:        #262b35;
+  --border-strong: #39404d;
+  --text:          #e9ebef;
+  --text-muted:    #98a1b0;
+  --text-faint:    #767f8d;
+
+  --accent:        #60a5fa;
+  --accent-hover:  #93c5fd;
+  --accent-soft:   #11243f;
+  --accent-text:   #0c0e12;
+
+  --mythic:        #a78bfa;
+  --mythic-soft:   #231b3c;
+  --mythic-border: #3b2f63;
+  --mythic-hover:  #c4b5fd;
+
+  --ok:            #4ade80;
+  --ok-soft:       #10241a;
+  --danger:        #f87171;
+  --danger-soft:   #2a1517;
+  --danger-border: #552a2c;
+  --warn:          #fbbf24;
+  --warn-soft:     #2a2111;
+  --warn-border:   #553f14;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 16px -6px rgba(0, 0, 0, .55);
+  --shadow-lg: 0 2px 4px rgba(0, 0, 0, .4), 0 16px 32px -12px rgba(0, 0, 0, .7);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  padding-bottom: 72px;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ============================================================
+   Top bar
+   ============================================================ */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 11px 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+/* flex:1 1 320px + min-width:0 : le bloc titre peut rétrécir et passer à la ligne
+   au lieu de pousser la largeur de la page (le titre complet fait ~390px). */
+.brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 30px; height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 15px;
+}
+
+.brand-text { min-width: 0; }
+.brand-text h1 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+.brand-text p {
+  margin: 1px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+.brand-text a {
+  color: var(--text-faint);
+  text-decoration: none;
+}
+.brand-text a:hover { color: var(--accent); text-decoration: underline; }
+
+.scoreboard {
+  margin-left: auto;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 2px 14px;
+  border-left: 1px solid var(--border);
+  min-width: 82px;
+}
+.stat:first-child { border-left: 0; }
+.stat-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.stat-value {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-value.over  { color: var(--danger); }
+.stat-value.valid { color: var(--ok); }
+
+/* Budget rail */
+.budget-rail {
+  height: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.budget-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width .25s ease, background-color .2s ease;
+}
+.budget-fill.over { background: var(--danger); }
+.budget-fill.full { background: var(--ok); }
+
+/* ============================================================
+   Layout
+   ============================================================ */
+.container {
+  max-width: 1200px;
+  margin: 22px auto;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .13s ease, border-color .13s ease, color .13s ease;
+}
+.btn:hover   { background: var(--surface-2); }
+.btn:active  { background: var(--surface-3); }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.btn-primary:hover  { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-primary:active { background: var(--accent-hover); }
+
+/* Plein, comme .btn-primary : les deux boutons « + Troupe » sont des actions
+   sœurs, un bouton teinté face à un bouton plein suggérerait une hiérarchie
+   qui n'existe pas. --accent-text suit le thème (blanc en clair, sombre en
+   sombre), ce qui garde le contraste correct sur le violet des deux côtés. */
+.btn-mythic {
+  background: var(--mythic);
+  border-color: var(--mythic);
+  color: var(--accent-text);
+}
+.btn-mythic:hover { background: var(--mythic-hover); border-color: var(--mythic-hover); }
+
+.btn-danger { color: var(--danger); border-color: var(--danger-border); }
+.btn-danger:hover { background: var(--danger-soft); }
+
+.btn-icon {
+  width: 32px; height: 32px;
+  padding: 0;
+  flex: none;
+}
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+
+/* ============================================================
+   Army bar
+   ============================================================ */
+.army-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+}
+.spacer { flex: 1 1 18px; }
+
+.bar-label {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.select {
+  height: 32px;
+  min-width: 250px;
+  max-width: 100%;
+  padding: 0 30px 0 11px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23808a98' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+/* ============================================================
+   Note banner (contenteditable)
+   ============================================================ */
+.note-banner {
+  padding: 11px 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--r-md);
+  white-space: pre-wrap;
+  min-height: 40px;
+  cursor: text;
+  outline: none;
+  transition: box-shadow .13s ease;
+}
+.note-banner:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-faint);
+  font-style: italic;
+}
+.note-banner:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
+
+/* ============================================================
+   Metadata fields
+   ============================================================ */
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1.7fr 1.1fr 1.5fr 92px 82px 1.4fr;
+  gap: 12px;
+  padding: 16px;
+}
+@media (max-width: 960px) {
+  .meta-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+
+.field label {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition: background-color .13s ease, border-color .13s ease;
+}
+.input:hover { border-color: var(--border-strong); }
+.input:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+textarea.input {
+  height: auto;
+  min-height: 56px;
+  padding: 8px 10px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+/* ============================================================
+   Validation panel
+   ============================================================ */
+.validation {
+  display: none;
+  padding: 12px 14px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-md);
+}
+.validation.show { display: block; }
+.validation h3 {
+  margin: 0 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.validation ul { margin: 0; padding-left: 17px; }
+.validation li {
+  font-size: 12.5px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.validation li strong { font-weight: 620; }
+
+/* ============================================================
+   Sections
+   ============================================================ */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 4px 9px;
+  margin-top: 4px;
+}
+
+.collapse-btn {
+  appearance: none;
+  width: 22px; height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: transform .16s ease, background-color .13s ease;
+}
+.collapse-btn:hover { background: var(--surface-3); color: var(--text); }
+.group.collapsed .collapse-btn { transform: rotate(-90deg); }
+
+.group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.group.mythic .group-title { color: var(--mythic); }
+
+.chip {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--surface-3);
+  font-variant-numeric: tabular-nums;
+}
+.group.mythic .chip { color: var(--mythic); background: var(--mythic-soft); }
+
+.group-total {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.group.collapsed .group-body { display: none; }
+
+.col-headers {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 10px;
+  padding: 0 14px 7px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+@media (max-width: 920px) { .col-headers { display: none; } }
+
+.empty-note {
+  padding: 22px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-faint);
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+}
+
+/* ============================================================
+   Troop cards
+   ============================================================ */
+.troop-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 8px;
+  transition: border-color .13s ease, box-shadow .13s ease;
+}
+.troop-card:hover { box-shadow: var(--shadow-md); }
+.troop-card.mythic {
+  background: linear-gradient(0deg, var(--mythic-soft), var(--mythic-soft)), var(--surface);
+  border-color: var(--mythic-border);
+}
+.troop-card.invalid {
+  border-color: var(--danger-border);
+  box-shadow: 0 0 0 1px var(--danger-border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.subs {
+  border-top: 1px dashed var(--border);
+  padding: 4px 14px 10px;
+}
+.troop-card.mythic .subs { border-top-color: var(--mythic-border); }
+
+.sub-row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.tree {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.tree::before {
+  content: "";
+  flex: none;
+  width: 11px; height: 9px;
+  margin-left: 3px;
+  border-left: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom-left-radius: 3px;
+  transform: translateY(-3px);
+}
+
+.cell-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  transition: background-color .12s ease, border-color .12s ease;
+  min-width: 0;
+}
+.cell-input:hover { background: var(--surface-2); border-color: var(--border); }
+.cell-input:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+/* Le nom d'unité est l'ancre de lecture de la ligne : il mérite plus de corps
+   que les champs secondaires (12.5px). */
+.cell-input.name {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -.005em;
+}
+.cell-input.sm { height: 27px; font-size: 12px; }
+
+/* un champ qui ouvre le sélecteur de catalogue porte un chevron discret */
+.cell-input.searchable {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23949ca9' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 24px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+.troop-card.mythic .badge { background: color-mix(in srgb, var(--mythic) 9%, transparent); }
+
+.minmax {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.minmax .mini {
+  width: 42px;
+  height: 27px;
+  padding: 0 4px;
+  text-align: center;
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.minmax .mini:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+  outline: none;
+}
+.minmax .dash { color: var(--text-faint); font-size: 11px; }
+
+.qty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  width: fit-content;
+  margin: 0 auto;
+}
+.troop-card.mythic .qty { background: color-mix(in srgb, var(--mythic) 7%, transparent); }
+
+.qty-btn {
+  appearance: none;
+  width: 24px; height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  font-family: inherit;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.qty-btn:hover { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.qty-btn:disabled { opacity: .3; cursor: default; }
+.qty-btn:disabled:hover { background: none; box-shadow: none; color: var(--text-muted); }
+
+.qty-val {
+  min-width: 26px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.flag {
+  display: inline-grid;
+  place-items: center;
+  width: 17px; height: 17px;
+  margin-left: 2px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--danger);
+  cursor: help;
+}
+
+.row-total {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row-total.muted { color: var(--text-muted); font-weight: 560; font-size: 12px; }
+
+.del {
+  appearance: none;
+  width: 26px; height: 26px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  font-family: inherit;
+  color: var(--text-faint);
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.del:hover { background: var(--danger-soft); color: var(--danger); }
+
+.add-sub {
+  appearance: none;
+  margin-top: 3px;
+  padding: 4px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--text-muted);
+  background: none;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: color .12s ease, border-color .12s ease, background-color .12s ease;
+}
+.add-sub:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+/* ============================================================
+   Sélecteur de catalogue
+   Remplace <datalist> : celui-ci filtrait sur la valeur déjà présente
+   dans le champ, donc un clic sans frappe n'affichait qu'une entrée.
+   ============================================================ */
+.picker {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.picker-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.picker-item .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-item .val {
+  flex: none;
+  font-weight: 650;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.picker-item.active,
+.picker-item:hover {
+  background: var(--accent-soft);
+}
+.picker-item.active .val,
+.picker-item:hover .val { color: var(--accent); }
+
+.picker-empty {
+  padding: 14px 12px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+@media (pointer: coarse) {
+  .picker-item { padding: 11px 12px; font-size: 13.5px; }
+}
+
+/* ============================================================
+   Roster preview
+   ============================================================ */
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px 0;
+}
+.preview-head strong { font-size: 13px; font-weight: 650; }
+
+.preview-out {
+  display: block;
+  width: calc(100% - 32px);
+  height: 230px;
+  margin: 11px 16px 16px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  resize: vertical;
+}
+
+/* ============================================================
+   Toast
+   ============================================================ */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 200;
+  transform: translate(-50%, 14px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 40px);
+  padding: 10px 15px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast::before {
+  content: "";
+  width: 7px; height: 7px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--ok);
+}
+
+/* ============================================================
+   Mobile: collapse grids into labelled stacks
+   ============================================================ */
+/* ============================================================
+   Tactile
+
+   Cible les appareils dont le pointeur principal est le doigt, pas la largeur
+   d'écran : un portable à écran tactile avec souris garde l'interface dense.
+   ============================================================ */
+@media (pointer: coarse) {
+  /* iOS zoome automatiquement sur un champ dont la police est sous 16px,
+     et ne dézoome jamais ensuite. 16px est le minimum obligatoire.
+     Les sélecteurs de CLASSE sont indispensables : .input (0,1,0) l'emporte
+     sur input (0,0,1), un sélecteur d'élément seul laisserait les champs
+     de métadonnées à 13px. */
+  input, textarea, select,
+  .input, .select, .cell-input, .minmax .mini, .preview-out {
+    font-size: 16px;
+  }
+
+  /* 44px : taille de cible tactile recommandée. Les boutons gardent leur
+     apparence, c'est la zone cliquable qui est agrandie. */
+  .qty-btn, .del, .collapse-btn, .btn-icon {
+    position: relative;
+  }
+  .qty-btn::after, .del::after, .collapse-btn::after, .btn-icon::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  .qty-btn { width: 34px; height: 34px; font-size: 18px; }
+  .qty-val { min-width: 32px; font-size: 15px; }
+  .del { width: 34px; height: 34px; font-size: 18px; }
+  .btn { height: 40px; padding: 0 14px; font-size: 13.5px; }
+  .add-sub { padding: 9px 12px; font-size: 13px; }
+  .cell-input { height: 38px; }
+  .minmax .mini { width: 52px; height: 34px; }
+  .input { height: 40px; }
+  .select { height: 40px; }
+
+  /* le survol n'existe pas au doigt : il resterait « collé » après un appui */
+  .troop-card:hover { box-shadow: var(--shadow-sm); }
+  .qty-btn:hover { background: none; box-shadow: none; color: var(--text-muted); }
+}
+
+/* Encoches et barres système (viewport-fit=cover) */
+@supports (padding: max(0px)) {
+  .topbar-inner {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+  .container {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+  body { padding-bottom: max(72px, env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 920px) {
+  .row, .sub-row {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 9px;
+  }
+  .row > .c-name, .sub-row > .c-name,
+  .row > .c-type, .sub-row > .c-type { grid-column: 1 / -1; }
+
+  .row > [data-label], .sub-row > [data-label] { position: relative; padding-top: 14px; }
+  .row > [data-label]::before, .sub-row > [data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 0; left: 0;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .qty { margin: 0; }
+  .row-total { text-align: left; }
+  .del { margin-left: 0; }
+
+  .scoreboard { margin-left: 0; width: 100%; overflow-x: auto; }
+  .stat { min-width: 72px; padding: 2px 10px; }
+  .stat:first-child { padding-left: 0; }
+  .select { min-width: 0; flex: 1 1 180px; }
+}
+</style>
+</head>
+<body>
+<!-- DBF Army Builder v2.0 (UI) — base v1.0 Eric Delemer — 12/2026 -->
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.5l7.5 3v6c0 4.6-3.1 8.4-7.5 9.9-4.4-1.5-7.5-5.3-7.5-9.9v-6z"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1>DBF - De Bellis Fantasiae - Army List Builder v1.0 — ED (12/2026)</h1>
+        <p>Official Website Roster Templates &amp; Live Points Calculator. Official DBF website :
+          <a href="https://www.debellisfantasiae.com/" target="_blank" rel="noopener">https://www.debellisfantasiae.com/</a>
+        </p>
+      </div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="stat">
+        <span class="stat-label">Total</span>
+        <span class="stat-value valid" id="totalPointsDisplay">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Limit</span>
+        <span class="stat-value" id="budgetLimitDisplay">100</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Remaining</span>
+        <span class="stat-value valid" id="remainingPointsDisplay">100</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Stands</span>
+        <span class="stat-value" id="totalStandsDisplay">0</span>
+      </div>
+    </div>
+
+    <button class="btn btn-icon" id="themeBtn" onclick="toggleTheme()" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+  </div>
+  <div class="budget-rail"><div class="budget-fill" id="budgetFill"></div></div>
+</header>
+
+<main class="container">
+
+  <!-- Army selector + file actions -->
+  <section class="panel army-bar">
+    <span class="bar-label">Army</span>
+    <select class="select" id="armySelector" onchange="switchArmy(this.value)"></select>
+    <button class="btn btn-primary" onclick="saveCurrentToLibrary()">Save</button>
+    <button class="btn" onclick="createNewArmy()">New</button>
+    <button class="btn" onclick="resetSelectedArmy()">Reset</button>
+    <button class="btn btn-danger" id="deleteArmyBtn" onclick="deleteSelectedArmy()">Delete</button>
+
+    <span class="spacer"></span>
+
+    <span class="bar-label">Library</span>
+    <button class="btn" id="saveToFileBtn" onclick="saveToArmiesFile()">Save to dbf-armies.js</button>
+    <button class="btn" onclick="copyArmyAsJS()">Copy as JS</button>
+    <button class="btn" onclick="exportJsonFile()">Export JSON</button>
+    <button class="btn" onclick="document.getElementById('importJsonInput').click()">Import JSON</button>
+    <input type="file" id="importJsonInput" accept=".json" style="display:none" onchange="importJsonFile(event)">
+  </section>
+
+  <div id="armyNoteBanner" class="note-banner" contenteditable="true"
+       data-placeholder="Click to add source / rulebook notes for this army..."></div>
+
+  <!-- Army metadata -->
+  <section class="panel">
+    <div class="meta-grid">
+      <div class="field">
+        <label for="armyName">Army / List Name</label>
+        <input class="input" type="text" id="armyName">
+      </div>
+      <div class="field">
+        <label for="armySize">Army Size</label>
+        <input class="input" type="text" id="armySize">
+      </div>
+      <div class="field">
+        <label for="armyEra">Era / Period</label>
+        <input class="input" type="text" id="armyEra">
+      </div>
+      <div class="field">
+        <label for="aggression">Aggression</label>
+        <input class="input num" type="number" inputmode="numeric" id="aggression" min="0" max="10">
+      </div>
+      <div class="field">
+        <label for="pointsLimit">Points Limit</label>
+        <input class="input num" type="number" inputmode="numeric" id="pointsLimit" min="10" step="1">
+      </div>
+      <div class="field">
+        <label for="terrain">Terrain</label>
+        <input class="input" type="text" id="terrain">
+      </div>
+      <div class="field full">
+        <label for="freeNotes">Custom Army Notes</label>
+        <textarea class="input" id="freeNotes" rows="2"
+                  placeholder="Special rules, spells, anything you want in the exported roster..."></textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="validation" id="validationPanel"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="addTroop(false)">+ Standard Troop</button>
+    <button class="btn btn-mythic" onclick="addTroop(true)">+ Magical / Mythic Troop</button>
+    <span class="spacer"></span>
+    <button class="btn" onclick="copySummary()">Copy Roster</button>
+    <button class="btn" onclick="downloadFile('txt')">.TXT</button>
+    <button class="btn" onclick="downloadFile('csv')">.CSV</button>
+  </div>
+
+  <!-- Standard troops -->
+  <section class="group" id="groupStandard">
+    <div class="group-head">
+      <button class="collapse-btn" onclick="toggleSection('groupStandard')" aria-label="Collapse section">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" fill="none"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <span class="group-title">General &amp; Standard Troops</span>
+      <span class="chip" id="standardCount">0</span>
+      <span class="group-total" id="standardSubTotal">0 pts</span>
+    </div>
+    <div class="group-body">
+      <div class="col-headers">
+        <div>Unit</div>
+        <div>Troop Type &amp; Traits</div>
+        <div style="text-align:center">Min–Max</div>
+        <div style="text-align:center">Pts</div>
+        <div style="text-align:center">Quantity</div>
+        <div style="text-align:right">Subtotal</div>
+        <div></div>
+      </div>
+      <div id="standardContainer"></div>
+    </div>
+  </section>
+
+  <!-- Mythic troops -->
+  <section class="group mythic" id="groupMythic">
+    <div class="group-head">
+      <button class="collapse-btn" onclick="toggleSection('groupMythic')" aria-label="Collapse section">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" fill="none"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <span class="group-title">Magical &amp; Mythic Troops</span>
+      <span class="chip" id="mythicCount">0</span>
+      <span class="group-total" id="mythicSubTotal">0 pts</span>
+    </div>
+    <div class="group-body">
+      <div class="col-headers">
+        <div>Unit</div>
+        <div>Troop Type &amp; Traits</div>
+        <div style="text-align:center">Min–Max</div>
+        <div style="text-align:center">Pts</div>
+        <div style="text-align:center">Quantity</div>
+        <div style="text-align:right">Subtotal</div>
+        <div></div>
+      </div>
+      <div id="mythicContainer"></div>
+    </div>
+  </section>
+
+  <!-- Live roster -->
+  <section class="panel">
+    <div class="preview-head">
+      <strong>Live Army Roster</strong>
+      <span class="bar-label">updates as you type</span>
+    </div>
+    <textarea class="preview-out" id="rosterOutput" readonly></textarea>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="dbf-catalog.js"></script>
+<script src="dbf-core.js"></script>
+<script src="dbf-armies.js"></script>
+
+<script>
+const BUILTIN_ARMIES = window.DBF_BUILTIN_ARMIES || {};
+
+// Catalogues et noyau sont charges par dbf-catalog.js / dbf-core.js
+const DBF_TROOP_CATALOG = window.DBF_TROOP_CATALOG || [];
+const DBF_TRAIT_CATALOG = window.DBF_TRAIT_CATALOG || [];
+
+const STORAGE_KEY = "dbf_army_library_v1";
+const THEME_KEY = "dbf_theme_v1";
+
+let armyLibrary = {};
+let currentArmyId = null;
+let troops = [];
+
+/* ============================================================
+   Helpers propres à la vue
+
+   uid, escapeHtml, formatMod, stripCustomFlags, normaliseTroops, la recherche
+   dans les catalogues, le calcul des points et le stockage vivent désormais
+   dans dbf-core.js, partagé avec la v8.
+   ============================================================ */
+function autoResizeTextarea(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
+/* ============================================================
+   Theme
+   ============================================================ */
+// Icônes en SVG inline : les glyphes Unicode ☀/☾ dépendent des polices installées
+// et rendaient mal (le croissant sortait en « C » sur Windows).
+const ICON_SUN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/>
+  <path d="M12 1.5v2M12 20.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1.5 12h2M20.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>`;
+const ICON_MOON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const btn = document.getElementById("themeBtn");
+  if (btn) btn.innerHTML = theme === "dark" ? ICON_SUN : ICON_MOON;
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+}
+
+function toggleTheme() {
+  const now = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(now);
+}
+
+/* ============================================================
+   Collapsible sections
+   ============================================================ */
+function toggleSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle("collapsed");
+}
+
+/* ============================================================
+   Toast feedback
+   ============================================================ */
+let toastTimer = null;
+function showFeedback(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+/* ------------------------------------------------------------
+   Sélecteur de catalogue
+
+   <datalist> filtre sur la valeur déjà contenue dans le champ. Comme le champ
+   affiche le type courant, cliquer dessus sans rien taper ne montrait qu'une
+   seule entrée. Ce sélecteur ouvre au contraire la liste ENTIÈRE tant que rien
+   n'a été tapé, et ne filtre qu'à la première frappe.
+
+   Le contenu et le filtrage viennent du noyau : catalogItems() / filterCatalogItems().
+   ------------------------------------------------------------ */
+let picker = null;
+
+function pickerOpen(anchor, kind, tIdx, sIdx) {
+  pickerClose();
+
+  const el = document.createElement("div");
+  el.className = "picker";
+  el.setAttribute("role", "listbox");
+  el.innerHTML =
+    `<div class="picker-head"><span>${kind === "trait" ? "Trait" : "Troop type"}</span><span>pts</span></div>` +
+    `<div class="picker-list"></div>`;
+  // garder le focus dans le champ : sans ça, cliquer dans la liste
+  // déclencherait un blur qui la refermerait avant le clic
+  el.addEventListener("mousedown", e => e.preventDefault());
+  document.body.appendChild(el);
+
+  const isMythic = kind === "troop" && Boolean(troops[tIdx].mythic);
+  picker = { el, anchor, kind, tIdx, sIdx, items: catalogItems(kind, isMythic), filtered: [], active: 0 };
+  pickerPosition();
+  pickerFill("");            // rien de tapé => tout est visible
+  anchor.setAttribute("aria-expanded", "true");
+  anchor.select();           // taper remplace la valeur et filtre
+}
+
+function pickerPosition() {
+  if (!picker) return;
+  const r = picker.anchor.getBoundingClientRect();
+  const el = picker.el;
+  const below = window.innerHeight - r.bottom;
+  el.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 272))) + "px";
+  el.style.width = Math.round(Math.max(260, r.width)) + "px";
+  if (below < 200 && r.top > below) {          // pas la place dessous : ouvrir vers le haut
+    el.style.top = "auto";
+    el.style.bottom = Math.round(window.innerHeight - r.top + 4) + "px";
+    el.style.maxHeight = Math.round(Math.min(340, r.top - 12)) + "px";
+  } else {
+    el.style.bottom = "auto";
+    el.style.top = Math.round(r.bottom + 4) + "px";
+    el.style.maxHeight = Math.round(Math.min(340, below - 12)) + "px";
+  }
+}
+
+function pickerFill(query) {
+  if (!picker) return;
+  picker.filtered = filterCatalogItems(picker.items, query);
+  picker.active = 0;
+  const list = picker.el.querySelector(".picker-list");
+  list.innerHTML = picker.filtered.length
+    ? picker.filtered.map((i, n) =>
+        `<div class="picker-item${n === 0 ? " active" : ""}" role="option" data-n="${n}" onclick="pickerChoose(${n})">` +
+        `<span class="lbl">${escapeHtml(i.label)}</span>` +
+        `<span class="val">${escapeHtml(i.hint)}</span></div>`).join("")
+    : `<div class="picker-empty">No match — your text is kept as typed.</div>`;
+}
+
+function pickerHighlight() {
+  const items = picker.el.querySelectorAll(".picker-item");
+  items.forEach((el, n) => el.classList.toggle("active", n === picker.active));
+  const current = items[picker.active];
+  if (current && current.scrollIntoView) current.scrollIntoView({ block: "nearest" });
+}
+
+function pickerChoose(n) {
+  if (!picker) return;
+  const item = picker.filtered[n];
+  if (!item) return;
+  const { kind, tIdx, sIdx } = picker;
+  pickerClose();
+  if (kind === "trait") selectCatalogTrait(tIdx, sIdx, item.label);
+  else selectCatalogType(tIdx, item.label);
+}
+
+function pickerKey(event) {
+  if (!picker) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const n = picker.filtered.length;
+    if (!n) return;
+    picker.active = (picker.active + (event.key === "ArrowDown" ? 1 : -1) + n) % n;
+    pickerHighlight();
+  } else if (event.key === "Enter") {
+    if (picker.filtered.length) {
+      event.preventDefault();
+      pickerChoose(picker.active);
+    }
+  } else if (event.key === "Escape") {
+    pickerClose();
+  }
+}
+
+function pickerClose() {
+  if (!picker) return;
+  if (picker.anchor) picker.anchor.setAttribute("aria-expanded", "false");
+  if (picker.el && picker.el.remove) picker.el.remove();
+  picker = null;
+}
+
+/* ============================================================
+   Library
+   ============================================================ */
+function initLibrary() {
+  armyLibrary = loadArmyLibrary(BUILTIN_ARMIES, STORAGE_KEY);
+  populateSelector();
+  // Pas d'id en dur : on ouvre "necromancer" s'il existe, sinon la première armée disponible.
+  const startId = armyLibrary["necromancer"] ? "necromancer" : Object.keys(armyLibrary)[0];
+  if (startId) switchArmy(startId);
+}
+
+function persistCustomArmies() {
+  persistCustomLibrary(armyLibrary, STORAGE_KEY);
+}
+
+function populateSelector() {
+  const sel = document.getElementById("armySelector");
+  sel.innerHTML = "";
+  Object.values(armyLibrary).forEach(army => {
+    const opt = document.createElement("option");
+    opt.value = army.id;
+    opt.textContent = army.name + (army.builtin ? "" : "  • Saved");
+    if (army.id === currentArmyId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const delBtn = document.getElementById("deleteArmyBtn");
+  delBtn.style.display =
+    (armyLibrary[currentArmyId] && !armyLibrary[currentArmyId].builtin) ? "inline-flex" : "none";
+}
+
+function switchArmy(armyId) {
+  if (!armyLibrary[armyId]) return;
+  currentArmyId = armyId;
+
+  const army = JSON.parse(JSON.stringify(armyLibrary[armyId]));
+  document.getElementById("armyName").value = army.name;
+  document.getElementById("armySize").value = army.armySize || "";
+  document.getElementById("armyEra").value = army.era || "";
+  document.getElementById("pointsLimit").value = army.limit;
+  document.getElementById("aggression").value = army.aggression;
+  document.getElementById("terrain").value = army.terrain;
+  document.getElementById("freeNotes").value = army.freeNotes || "";
+  autoResizeTextarea(document.getElementById("freeNotes"));
+
+  // Point de normalisation unique (cf. dbf-core.js) : une troupe sans tableau
+  // "subs" ferait planter tous les calculs.
+  troops = normaliseTroops(army.troops);
+
+  const bannerEl = document.getElementById("armyNoteBanner");
+  if (bannerEl) bannerEl.textContent = army.note || "";
+
+  populateSelector();
+  render();
+}
+
+function saveCurrentToLibrary() {
+  const name = document.getElementById("armyName")?.value.trim() || "Untitled Army";
+  // Sauvegarder par-dessus une armée officielle ne doit jamais l'écraser :
+  // on crée une copie custom (comportement "duplicate" décrit dans le readme).
+  const current = armyLibrary[currentArmyId];
+  const targetId = (!currentArmyId || (current && current.builtin))
+    ? "custom_" + uid()
+    : currentArmyId;
+  const bannerEl = document.getElementById("armyNoteBanner");
+  const freeNotesEl = document.getElementById("freeNotes");
+
+  armyLibrary[targetId] = {
+    id: targetId,
+    builtin: false,
+    name: name,
+    armySize: document.getElementById("armySize")?.value.trim() || "",
+    era: document.getElementById("armyEra")?.value.trim() || "",
+    freeNotes: freeNotesEl ? freeNotesEl.value : "",
+    note: bannerEl ? bannerEl.innerText.trim() : "Custom user-saved DBF army list.",
+    limit: Math.max(0, Number(document.getElementById("pointsLimit")?.value) || 100),
+    aggression: Math.max(0, Number(document.getElementById("aggression")?.value) || 0),
+    terrain: document.getElementById("terrain")?.value.trim() || "",
+    troops: JSON.parse(JSON.stringify(troops))
+  };
+
+  currentArmyId = targetId;
+  persistCustomArmies();
+  populateSelector();
+  showFeedback(`Saved "${armyLibrary[targetId].name}"`);
+}
+
+async function saveToArmiesFile() {
+  // 1. Déterminer l'id cible AVANT toute sauvegarde locale : sauvegarder une armée
+  //    officielle en crée une copie custom, ce qui changerait currentArmyId et
+  //    ferait apparaître un doublon dans dbf-armies.js au lieu de la mettre à jour.
+  const name = document.getElementById("armyName").value.trim() || "New Army";
+  const cleanId = currentArmyId && !currentArmyId.startsWith("custom_")
+    ? currentArmyId
+    : slugifyArmyId(name);
+
+  // 2. Sauvegarder l'armée active dans la bibliothèque locale (garde l'édition
+  //    si l'écriture du fichier est ensuite annulée)
+  saveCurrentToLibrary();
+
+  // 3. Retirer les marqueurs temporaires isCustom pour verrouiller l'armée comme officielle
+  const cleanedTroops = stripCustomFlags(troops);
+
+  // 4. Fusionner avec toutes les armées existantes de BUILTIN_ARMIES
+  const updatedBuiltins = Object.assign({}, BUILTIN_ARMIES);
+  updatedBuiltins[cleanId] = {
+    id: cleanId,
+    builtin: true,
+    name: name,
+    armySize: document.getElementById("armySize").value.trim(),
+    era: document.getElementById("armyEra").value.trim(),
+    note: document.getElementById("armyNoteBanner")
+      ? document.getElementById("armyNoteBanner").innerText.trim() : "",
+    freeNotes: document.getElementById("freeNotes").value,
+    limit: Math.max(0, Number(document.getElementById("pointsLimit").value) || 100),
+    aggression: Math.max(0, Number(document.getElementById("aggression").value) || 0),
+    terrain: document.getElementById("terrain").value.trim(),
+    troops: cleanedTroops
+  };
+
+  // Promotion en mémoire : UNIQUEMENT après une écriture réussie, sinon annuler
+  // le sélecteur de fichier supprimerait l'armée custom sans avoir rien écrit.
+  const applyPromotion = () => {
+    BUILTIN_ARMIES[cleanId] = updatedBuiltins[cleanId];
+    armyLibrary[cleanId] = JSON.parse(JSON.stringify(updatedBuiltins[cleanId]));
+
+    // L'armée promue remplace son ancienne entrée custom : sinon elle apparaissait
+    // deux fois dans la liste et le sélecteur pointait encore sur l'ancienne.
+    if (currentArmyId && currentArmyId !== cleanId
+        && armyLibrary[currentArmyId] && !armyLibrary[currentArmyId].builtin) {
+      delete armyLibrary[currentArmyId];
+    }
+    currentArmyId = cleanId;
+    persistCustomArmies();
+    populateSelector();
+  };
+
+  // 5. Générer le contenu complet du fichier dbf-armies.js
+  const fileContent =
+    "// dbf-armies.js — DBF Army Lists Library\n" +
+    "window.DBF_BUILTIN_ARMIES = " +
+    JSON.stringify(updatedBuiltins, null, 2) +
+    ";\n";
+
+  // 6. Écriture directe dans le fichier (Chrome / Edge) ou téléchargement (Firefox / Safari)
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: "dbf-armies.js",
+        types: [{
+          description: "JavaScript Army Library",
+          accept: { "text/javascript": [".js"] }
+        }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(fileContent);
+      await writable.close();
+      applyPromotion();
+      render();
+      showFeedback(`Updated dbf-armies.js with "${name}"`);
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return; // Annulé par l'utilisateur : rien n'est promu
+    }
+  }
+
+  // Fallback téléchargement classique si le navigateur ne supporte pas l'écriture directe
+  const blob = new Blob([fileContent], { type: "text/javascript;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "dbf-armies.js";
+  a.click();
+  URL.revokeObjectURL(url);
+  applyPromotion();
+  render();
+  showFeedback(`Downloaded dbf-armies.js with "${name}"`);
+}
+
+function createNewArmy() {
+  const newId = "custom_" + uid();
+  armyLibrary[newId] = {
+    id: newId,
+    builtin: false,
+    name: "New Custom Army",
+    armySize: "Normal Army Size",
+    era: "",
+    freeNotes: "",
+    note: "",
+    limit: 200,
+    aggression: 0,
+    terrain: "Arable",
+    troops: []
+  };
+  switchArmy(newId);
+  saveCurrentToLibrary();
+  showFeedback("Created new empty army");
+}
+
+function deleteSelectedArmy() {
+  if (!armyLibrary[currentArmyId] || armyLibrary[currentArmyId].builtin) return;
+  const deletedName = armyLibrary[currentArmyId].name;
+  delete armyLibrary[currentArmyId];
+  persistCustomArmies();
+  // Pas d'id en dur : on bascule sur la première armée restante.
+  const fallbackId = Object.keys(armyLibrary)[0];
+  if (fallbackId) {
+    switchArmy(fallbackId);
+  } else {
+    currentArmyId = null;
+    troops = [];
+    populateSelector();
+    render();
+  }
+  showFeedback(`Deleted "${deletedName}"`);
+}
+
+function resetSelectedArmy() {
+  switchArmy(currentArmyId);
+  showFeedback("Reset to saved state");
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+function troopRowHtml(t, tIdx) {
+  const qty = Number(t.qty) || 0;
+  const invalid = qty < t.min || qty > t.max;
+
+  // Les lignes ajoutées dans l'app (isCustom) pilotent leur coût via le catalogue ;
+  // celles chargées depuis dbf-armies.js gardent un coût verrouillé.
+  // Seules les lignes ajoutées dans l'app (isCustom) reçoivent le catalogue : leur coût
+  // suit la sélection. Une ligne chargée depuis dbf-armies.js a un coût verrouillé —
+  // lui proposer une liste annonçant « … · 16 pts » promettrait un prix jamais appliqué.
+  const typeHandler = t.isCustom
+    ? `selectCatalogType(${tIdx}, this.value)`
+    : `updateTroopField(${tIdx}, 'type', this.value)`;
+  const typeList = t.isCustom
+    ? ` onfocus="pickerOpen(this, 'troop', ${tIdx})"` +
+      ` oninput="pickerFill(this.value)"` +
+      ` onkeydown="pickerKey(event)"` +
+      ` onblur="pickerClose()"`
+    : "";
+
+  const minmax = t.isCustom
+    ? `<input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${t.min}"
+         onchange="updateTroopField(${tIdx}, 'min', Number(this.value))" aria-label="Minimum">
+       <span class="dash">–</span>
+       <input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${t.max}"
+         onchange="updateTroopField(${tIdx}, 'max', Number(this.value))" aria-label="Maximum">`
+    : `<span class="badge">${t.min}–${t.max}</span>`;
+
+  const subs = t.subs.map((s, sIdx) => subRowHtml(t, tIdx, s, sIdx)).join("");
+  const unitTotal = troopPoints(t);
+
+  return `
+    <div class="troop-card${t.mythic ? " mythic" : ""}${invalid ? " invalid" : ""}">
+      <div class="row">
+        <div class="c-name">
+          <input class="cell-input name" type="text" value="${escapeHtml(t.name)}"
+            onchange="updateTroopField(${tIdx}, 'name', this.value)" aria-label="Unit name">
+        </div>
+        <div class="c-type">
+          <input class="cell-input${t.isCustom ? " searchable" : ""}" type="text"${typeList}
+            value="${escapeHtml(t.type)}" onchange="${typeHandler}"
+            aria-label="Troop type" aria-expanded="false">
+        </div>
+        <div class="minmax" data-label="Min–Max">${minmax}</div>
+        <div style="text-align:center" data-label="Points"><span class="badge">${t.cost} pts</span></div>
+        <div data-label="Quantity">
+          <div class="qty">
+            <button class="qty-btn" onclick="changeTroopQty(${tIdx}, -1)"
+              ${qty <= 0 ? "disabled" : ""} aria-label="Decrease">&minus;</button>
+            <span class="qty-val">${qty}</span>
+            <button class="qty-btn" onclick="changeTroopQty(${tIdx}, 1)" aria-label="Increase">+</button>
+            ${invalid ? `<span class="flag" title="Outside the allowed ${t.min}–${t.max} range">!</span>` : ""}
+          </div>
+        </div>
+        <div class="row-total" data-label="Subtotal">${unitTotal} pts</div>
+        <div>
+          <button class="del" onclick="removeTroop(${tIdx})" title="Delete unit" aria-label="Delete unit">&times;</button>
+        </div>
+      </div>
+      <div class="subs">
+        ${subs}
+        <button class="add-sub" onclick="addSubOption(${tIdx})">+ Add option / modifier</button>
+      </div>
+    </div>`;
+}
+
+function subRowHtml(t, tIdx, s, sIdx) {
+  const subPts = subPoints(s);
+
+  const typeField = s.isCustom
+    ? `<input class="cell-input sm searchable" type="text"
+         value="${escapeHtml(s.name)}" onchange="selectCatalogTrait(${tIdx}, ${sIdx}, this.value)"
+         onfocus="pickerOpen(this, 'trait', ${tIdx}, ${sIdx})" oninput="pickerFill(this.value)"
+         onkeydown="pickerKey(event)" onblur="pickerClose()"
+         aria-label="Trait" aria-expanded="false">`
+    : `<input class="cell-input sm" type="text" value="${escapeHtml(s.type)}"
+         onchange="updateSubField(${tIdx}, ${sIdx}, 'type', this.value)" aria-label="Trait type">`;
+
+  const minmax = s.isCustom
+    ? `<input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${s.min}"
+         onchange="updateSubField(${tIdx}, ${sIdx}, 'min', Number(this.value))" aria-label="Minimum">
+       <span class="dash">–</span>
+       <input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${s.max}"
+         onchange="updateSubField(${tIdx}, ${sIdx}, 'max', Number(this.value))" aria-label="Maximum">`
+    : `<span class="badge">${s.min}–${s.max}</span>`;
+
+  return `
+    <div class="sub-row">
+      <div class="tree c-name">
+        <input class="cell-input sm" type="text" value="${escapeHtml(s.name)}"
+          onchange="updateSubField(${tIdx}, ${sIdx}, 'name', this.value)" aria-label="Option name">
+      </div>
+      <div class="c-type">${typeField}</div>
+      <div class="minmax" data-label="Min–Max">${minmax}</div>
+      <div style="text-align:center" data-label="Modifier"><span class="badge">${formatMod(s.mod)} pts</span></div>
+      <div data-label="Quantity">
+        <div class="qty">
+          <button class="qty-btn" onclick="changeSubQty(${tIdx}, ${sIdx}, -1)"
+            ${(Number(s.qty) || 0) <= 0 ? "disabled" : ""} aria-label="Decrease">&minus;</button>
+          <span class="qty-val">${s.qty}</span>
+          <button class="qty-btn" onclick="changeSubQty(${tIdx}, ${sIdx}, 1)"
+            ${(Number(s.qty) || 0) >= s.max ? "disabled" : ""} aria-label="Increase">+</button>
+        </div>
+      </div>
+      <div class="row-total muted" data-label="Subtotal">${formatMod(subPts)} pts</div>
+      <div>
+        <button class="del" onclick="removeSub(${tIdx}, ${sIdx})" title="Remove option" aria-label="Remove option">&times;</button>
+      </div>
+    </div>`;
+}
+
+function render() {
+  const standard = [];
+  const mythic = [];
+
+  troops.forEach((t, tIdx) => {
+    (t.mythic ? mythic : standard).push(troopRowHtml(t, tIdx));
+  });
+
+  const emptyStd = `<div class="empty-note">No standard troops yet — use <strong>+ Standard Troop</strong> to add one.</div>`;
+  const emptyMyth = `<div class="empty-note">No magical or mythic troops in this army.</div>`;
+
+  document.getElementById("standardContainer").innerHTML = standard.length ? standard.join("") : emptyStd;
+  document.getElementById("mythicContainer").innerHTML = mythic.length ? mythic.join("") : emptyMyth;
+  document.getElementById("standardCount").textContent = standard.length;
+  document.getElementById("mythicCount").textContent = mythic.length;
+
+  recalculate();
+}
+
+function recalculate() {
+  const limit = Math.max(0, Number(document.getElementById("pointsLimit").value) || 0);
+  const armyName = document.getElementById("armyName").value || "DBF Army";
+  const armySize = document.getElementById("armySize").value || "";
+  const era = document.getElementById("armyEra").value || "";
+  const aggression = Math.max(0, Number(document.getElementById("aggression").value) || 0);
+  const terrain = document.getElementById("terrain").value || "";
+  const freeNotesEl = document.getElementById("freeNotes");
+  autoResizeTextarea(freeNotesEl);
+  const freeNotes = freeNotesEl.value.trim();
+
+  // Tout le calcul vient du noyau — aucune formule n'est redéfinie ici.
+  const totals = armyTotals(troops);
+  const grandTotal = totals.total;
+  const remaining = limit - grandTotal;
+  const issues = armyIssues(troops, limit);
+
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setTxt("totalPointsDisplay", grandTotal);
+  setTxt("budgetLimitDisplay", limit);
+  setTxt("remainingPointsDisplay", remaining);
+  setTxt("totalStandsDisplay", totals.stands);
+  setTxt("standardSubTotal", `${totals.standard} pts`);
+  setTxt("mythicSubTotal", `${totals.mythic} pts`);
+
+  const cls = remaining < 0 ? "stat-value over" : "stat-value valid";
+  const totalEl = document.getElementById("totalPointsDisplay");
+  const remEl = document.getElementById("remainingPointsDisplay");
+  if (totalEl) totalEl.className = cls;
+  if (remEl) remEl.className = cls;
+
+  // Jauge de budget
+  const fill = document.getElementById("budgetFill");
+  if (fill) {
+    const pct = limit > 0 ? Math.min(100, (grandTotal / limit) * 100) : 0;
+    fill.style.width = pct + "%";
+    fill.className = "budget-fill" + (remaining < 0 ? " over" : (remaining === 0 && grandTotal > 0 ? " full" : ""));
+  }
+
+  // Panneau de validation : le noyau fournit les anomalies en données brutes,
+  // la vue décide de leur mise en forme.
+  const panel = document.getElementById("validationPanel");
+  if (panel) {
+    if (issues.length) {
+      panel.innerHTML =
+        `<h3>${issues.length} issue${issues.length > 1 ? "s" : ""} to review</h3>` +
+        `<ul>${issues.map(i => `<li>${issueHtml(i)}</li>`).join("")}</ul>`;
+      panel.classList.add("show");
+    } else {
+      panel.innerHTML = "";
+      panel.classList.remove("show");
+    }
+  }
+
+  document.getElementById("rosterOutput").value = rosterText({
+    name: armyName, size: armySize, era, aggression, terrain, limit, notes: freeNotes
+  }, troops);
+}
+
+function issueHtml(issue) {
+  if (issue.kind === "budget") {
+    return `<strong>Over the points limit</strong> by ${issue.over} pts`;
+  }
+  const bound = issue.kind === "min" ? `minimum is ${issue.min}` : `maximum is ${issue.max}`;
+  return `<strong>${escapeHtml(issue.name)}</strong> — ${issue.qty} stand(s), ${bound}`;
+}
+
+/* ============================================================
+   Mutations
+   ============================================================ */
+function updateTroopField(tIdx, field, value) {
+  if (field === "min" || field === "max") {
+    value = Math.max(0, Number(value) || 0);
+  }
+  troops[tIdx][field] = value;
+  if (field === "min" && troops[tIdx].max < value) {
+    troops[tIdx].max = value;
+  }
+  if (field === "max" && troops[tIdx].min > value) {
+    troops[tIdx].min = value;
+  }
+  render();
+}
+
+function updateSubField(tIdx, sIdx, field, value) {
+  if (field === "min" || field === "max") {
+    value = Math.max(0, Number(value) || 0);
+  }
+  troops[tIdx].subs[sIdx][field] = value;
+  if (field === "min" && troops[tIdx].subs[sIdx].max < value) {
+    troops[tIdx].subs[sIdx].max = value;
+  }
+  if (field === "max" && troops[tIdx].subs[sIdx].min > value) {
+    troops[tIdx].subs[sIdx].min = value;
+  }
+  render();
+}
+
+function changeTroopQty(tIdx, delta) {
+  const next = (Number(troops[tIdx].qty) || 0) + delta;
+  if (next < 0) return;
+  troops[tIdx].qty = next;
+  render();
+}
+
+function changeSubQty(tIdx, sIdx, delta) {
+  const s = troops[tIdx].subs[sIdx];
+  const next = (Number(s.qty) || 0) + delta;
+  if (next < 0) return;
+  if (next > s.max) return;
+  s.qty = next;
+  render();
+}
+
+function addTroop(isMythic) {
+  const entry = DBF_TROOP_CATALOG.find(item => Boolean(item.mythic) === Boolean(isMythic)) || {
+    label: isMythic ? "Beast Bt (Fast)" : "Blades Bd (Solid)",
+    cost: isMythic ? 4 : 6
+  };
+  troops.push({
+    id: uid(),
+    mythic: Boolean(isMythic),
+    isCustom: true,
+    name: isMythic ? "New Mythic Unit" : "New Standard Unit",
+    type: entry.label,
+    min: 0,
+    max: 4,
+    cost: entry.cost,
+    qty: 1,
+    subs: []
+  });
+  render();
+}
+
+function removeTroop(tIdx) {
+  troops.splice(tIdx, 1);
+  render();
+}
+
+function addSubOption(tIdx) {
+  troops[tIdx].subs.push({
+    id: uid(),
+    isCustom: true,
+    name: "New Upgrade / Option",
+    type: "Trait",
+    min: 0,
+    max: 1,
+    mod: 1,
+    qty: 0
+  });
+  render();
+}
+
+function removeSub(tIdx, sIdx) {
+  troops[tIdx].subs.splice(sIdx, 1);
+  render();
+}
+
+function selectCatalogType(tIdx, raw) {
+  // Certains labels existent à la fois en version standard et mythique :
+  // findTroopEntry cherche d'abord dans la moitié correspondant à la troupe.
+  // Saisie libre acceptée : le type suit toujours, le coût ne change que
+  // si la valeur correspond à une entrée du catalogue.
+  const { entry, label } = findTroopEntry(raw, Boolean(troops[tIdx].mythic));
+  troops[tIdx].type = label;
+  if (entry) troops[tIdx].cost = entry.cost;
+  render();
+}
+
+function selectCatalogTrait(tIdx, sIdx, raw) {
+  const { entry, label } = findTraitEntry(raw);
+  const sub = troops[tIdx].subs[sIdx];
+  if (entry) {
+    sub.name = entry.label;
+    sub.type = entry.type;
+    sub.mod = entry.mod;
+  } else {
+    sub.name = label;
+  }
+  render();
+}
+
+/* ============================================================
+   Export / import
+   ============================================================ */
+function copySummary() {
+  const ta = document.getElementById("rosterOutput");
+  ta.select();
+  navigator.clipboard.writeText(ta.value);
+  showFeedback("Roster copied to clipboard");
+}
+
+function downloadFile(format) {
+  const armyName = (document.getElementById("armyName").value || "dbf_army").replace(/[^a-z0-9_-]/gi, "_");
+  let content = "";
+  let mime = "text/plain;charset=utf-8";
+
+  if (format === "txt") {
+    content = document.getElementById("rosterOutput").value;
+  } else {
+    mime = "text/csv;charset=utf-8";
+    const rows = [["Category", "Unit / Option", "Troop Type", "Min", "Max", "Cost / Mod", "Qty", "Subtotal Pts"]];
+    troops.forEach(t => {
+      const cat = t.mythic ? "Magical & Mythic" : "Standard";
+      rows.push([cat, t.name, t.type, t.min, t.max,
+        Number(t.cost) || 0, Number(t.qty) || 0, troopPoints(t)]);
+      t.subs.forEach(s => {
+        rows.push([cat + " (Option)", "  • " + s.name, s.type, s.min, s.max,
+          s.mod, s.qty, subPoints(s)]);
+      });
+    });
+    const freeNotes = document.getElementById("freeNotes").value.trim();
+    if (freeNotes) {
+      rows.push(["Notes", freeNotes, "", "", "", "", "", ""]);
+    }
+    content = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  }
+
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${armyName}.${format}`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showFeedback(`Downloaded ${armyName}.${format}`);
+}
+
+function exportJsonFile() {
+  const dataStr = JSON.stringify(armyLibrary, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "dbf_army_library.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  showFeedback("Exported army library");
+}
+
+function copyArmyAsJS() {
+  const name = document.getElementById("armyName").value.trim() || "New Army";
+  const cleanId = slugifyArmyId(name);
+
+  const armyObj = {
+    id: cleanId,
+    builtin: true,
+    name: name,
+    armySize: document.getElementById("armySize").value.trim(),
+    era: document.getElementById("armyEra").value.trim(),
+    note: document.getElementById("armyNoteBanner")
+      ? document.getElementById("armyNoteBanner").innerText.trim() : "",
+    freeNotes: document.getElementById("freeNotes").value,
+    limit: Number(document.getElementById("pointsLimit").value) || 100,
+    aggression: Number(document.getElementById("aggression").value) || 0,
+    terrain: document.getElementById("terrain").value.trim(),
+    troops: stripCustomFlags(troops)
+  };
+
+  const jsBlock = `  ${cleanId}: ${JSON.stringify(armyObj, null, 4).replace(/\n/g, "\n  ")},\n`;
+
+  navigator.clipboard.writeText(jsBlock).then(() => {
+    showFeedback(`Copied "${cleanId}" — paste it inside DBF_BUILTIN_ARMIES`);
+  });
+}
+
+function importJsonFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const imported = JSON.parse(e.target.result);
+      let count = 0;
+      Object.keys(imported).forEach(k => {
+        if (imported[k] && Array.isArray(imported[k].troops)) {
+          const id = imported[k].builtin ? "imported_" + uid() : k;
+          armyLibrary[id] = { ...imported[k], id, builtin: false };
+          count++;
+        }
+      });
+      persistCustomArmies();
+      populateSelector();
+      showFeedback(`Imported ${count} army list(s)`);
+    } catch (err) {
+      showFeedback("Invalid JSON file");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+/* ============================================================
+   Boot
+   ============================================================ */
+["armyName", "armySize", "armyEra", "pointsLimit", "aggression", "terrain", "freeNotes"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("input", recalculate);
+});
+
+// Le sélecteur est en position fixe : il faut le recoller au champ quand la page
+// défile. Surtout PAS le fermer — focaliser un champ fait défiler la page pour
+// l'amener à l'écran, ce qui refermerait le panneau aussitôt ouvert. Et comme
+// l'écoute est en capture, un défilement DANS la liste doit être ignoré.
+function pickerReflow(event) {
+  if (!picker) return;
+  if (event && event.target && picker.el.contains && picker.el.contains(event.target)) return;
+  pickerPosition();
+}
+window.addEventListener("scroll", pickerReflow, true);
+window.addEventListener("resize", pickerReflow);
+
+// « Save to dbf-armies.js » réécrit un fichier posé à côté de la page. Sur
+// mobile il n'y a ni API d'écriture ni dossier où le remettre : on masque le
+// bouton plutôt que de promettre une action impossible. Les navigateurs de
+// bureau sans l'API (Firefox, Safari) gardent leur repli par téléchargement.
+function applyPlatformCapabilities() {
+  const btn = document.getElementById("saveToFileBtn");
+  if (btn && isTouchPrimary() && !canWriteLibraryFile()) {
+    btn.style.display = "none";
+  }
+}
+
+// Service worker : uniquement en http(s). En file:// l'enregistrement lève une
+// exception, donc on s'abstient — ouvrir la page en local doit rester sans effet.
+if (navigator.serviceWorker && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js")
+      .catch(err => console.warn("Service worker non enregistré :", err));
+  });
+}
+
+applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+applyPlatformCapabilities();
+initLibrary();
+</script>
+</body>
+</html>

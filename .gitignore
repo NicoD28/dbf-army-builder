@@ -1,0 +1,11 @@
+# Artefacts Windows / OneDrive
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# Sorties de l'application (rosters exportés)
+*.txt
+*.csv
+dbf_army_library.json
+!CLAUDE.md

@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DBF Army List Builder — De Bellis Fantasiae</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --border: #d1d5db;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #1e3a8a;
+    --primary-hover: #1d4ed8;
+    --mythic-bg: #fee2e2;
+    --mythic-border: #fca5a5;
+    --mythic-header: #991b1b;
+    --ok: #15803d;
+    --warn: #b91c1c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 90px;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #111827;
+    color: #fff;
+    padding: 12px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    letter-spacing: 0.3px;
+  }
+  .brand span {
+    font-size: 0.8rem;
+    color: #9ca3af;
+  }
+
+  .scoreboard {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    background: #1f2937;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #374151;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 75px;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    color: #9ca3af;
+  }
+  .stat-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .stat-value.over { color: #f87171; }
+  .stat-value.valid { color: #4ade80; }
+
+  .container {
+    max-width: 1150px;
+    margin: 20px auto;
+    padding: 0 16px;
+  }
+
+  .preset-bar {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .preset-bar-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .preset-bar label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #1e3a8a;
+  }
+
+  .preset-bar select {
+    padding: 7px 12px;
+    border: 1px solid #93c5fd;
+    border-radius: 6px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    background: #fff;
+    color: var(--text);
+    min-width: 280px;
+  }
+
+  .source-banner {
+    background: #fefce8;
+    border: 1px solid #fde047;
+    color: #854d0e;
+    font-size: 0.82rem;
+    padding: 8px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+	white-space: pre-wrap;
+    min-height: 36px;
+    cursor: text;
+    outline: none;
+  }
+
+  .source-banner:empty::before {
+    content: attr(data-placeholder);
+    color: #9ca3af;
+    font-style: italic;
+  }
+  
+  .source-banner:focus {
+    box-shadow: 0 0 0 2px #f59e0b;
+  }
+
+  .meta-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 18px;
+    display: grid;
+    grid-template-columns: 2fr 1.2fr 1.6fr 95px 85px 1.6fr;
+    gap: 12px;
+  }
+  @media (max-width: 900px) {
+    .meta-card {
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field.full-span {
+    grid-column: 1 / -1;
+  }			
+  .field label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .field input, .field select, .field textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.92rem;
+    background: #fff;
+    font-family: inherit;
+  }
+  .field textarea {
+     min-height: 68px;
+					   
+    resize: vertical;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  
+  
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+  button:hover { background: #f3f4f6; }
+  button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  button.primary:hover { background: var(--primary-hover); }
+  button.success {
+    background: #15803d;
+    color: #fff;
+    border-color: #15803d;
+  }
+  button.success:hover {
+    background: #166534;
+  }
+  
+  button.mythic-btn {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+  }
+  button.mythic-btn:hover { background: #fecaca; }
+  button.danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+  }
+
+  .section-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 20px 0 8px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .section-title.mythic {
+    color: var(--mythic-header);
+  }
+
+  .troop-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .troop-card.mythic {
+    background: var(--mythic-bg);
+    border-color: var(--mythic-border);
+  }
+
+  .troop-main {
+    display: grid;
+	grid-template-columns: 2fr 2fr 110px 80px 115px 80px 32px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  @media (max-width: 860px) {
+    .troop-main {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .inline-input {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid rgba(0,0,0,0.18);
+    border-radius: 5px;
+    font-size: 0.88rem;
+    background: rgba(255,255,255,0.85);
+    color: var(--text);
+  }
+  .inline-input.name { font-weight: 700; }
+
+  .readonly-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text);
+    background: rgba(0,0,0,0.05);
+    user-select: none;
+  }
+
+  .minmax-badge {
+    font-size: 0.72rem;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .minmax-badge.invalid {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #f87171;
+  }
+
+  .qty-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .qty-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .qty-val {
+    min-width: 24px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  .row-pts {
+    text-align: right;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  .sub-options {
+    margin-top: 8px;
+    padding-top: 8px;
+    padding-left: 18px;
+    border-top: 1px dashed rgba(0,0,0,0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sub-row {
+    display: grid;
+    grid-template-columns: 2.1fr 1.9fr 110px 80px 115px 80px 32px;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 860px) {
+    .sub-row {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .sub-prefix {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .col-headers {
+    display: grid;
+    grid-template-columns: 2fr 2fr 110px 80px 115px 80px 32px;
+    gap: 8px;
+    padding: 0 14px 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  @media (max-width: 860px) {
+    .col-headers { display: none; }
+  }
+
+  .add-sub-link {
+    align-self: flex-start;
+    font-size: 0.76rem;
+    padding: 3px 8px;
+    margin-top: 2px;
+    background: rgba(255,255,255,0.7);
+  }
+
+  .export-panel {
+    margin-top: 24px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .export-panel textarea {
+    width: 100%;
+    height: 210px;
+    margin-top: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #f9fafb;
+  }
+</style>
+</head>
+<body>
+  <!-- DBF Army Builder v 1.0 - Eric Delemer - 12/2026 --> 
+  <!-- Please don't edit anything up or down into this file! --->
+  
+<header>
+  <div class="brand">
+    <h1>DBF - De Bellis Fantasiae - Army List Builder v1.0 — ED (12/2026)</h1>
+    <span>Official Website Roster Templates &amp; Live Points Calculator. Official DBF website : https://www.debellisfantasiae.com/</span>
+  </div>
+  <div class="scoreboard">
+    <div class="stat">
+      <span class="stat-label">Total Points</span>
+      <span class="stat-value valid" id="totalPointsDisplay">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Budget Limit</span>
+      <span class="stat-value" id="budgetLimitDisplay">100</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Remaining</span>
+      <span class="stat-value valid" id="remainingPointsDisplay">100</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Total Stands</span>
+      <span class="stat-value" id="totalStandsDisplay">0</span>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Army Selector & Save/Load Bar -->
+  <div class="preset-bar">
+    <div class="preset-bar-left">
+      <label for="armySelector">Official DBF Website List:</label>
+      <select id="armySelector" onchange="switchArmy(this.value)"></select>
+      <button class="primary" onclick="saveCurrentToLibrary()">Save Current Army</button>
+      <button class="primary" onclick="saveToArmiesFile()">Save to dbf-armies.js</button>
+	  <button class="success" onclick="createNewArmy()">+ New Empty Army</button>
+      <button class="danger" onclick="deleteSelectedArmy()" id="deleteArmyBtn">Delete Custom Army</button>
+    </div>
+    <div class="btn-group">
+      <button onclick="exportJsonFile()">Export All Armies (.JSON)</button>
+	  <button onclick="copyArmyAsJS()">Copy as JS Code</button>
+      <button onclick="document.getElementById('importJsonInput').click()">Import .JSON</button>
+      <input type="file" id="importJsonInput" accept=".json" style="display:none" onchange="importJsonFile(event)">
+    </div>
+  </div>
+
+  
+  <div id="armyNoteBanner" class="source-banner" contenteditable="true" data-placeholder="Click here to add or edit army source / banner notes...">
+  </div>
+
+
+  <!-- Army Metadata -->
+  <div class="meta-card">
+    <div class="field">
+      <label for="armyName">Army / List Name</label>
+      <input type="text" id="armyName" value="necromancer">
+    </div>
+    <div class="field">
+      <label for="armySize">Army Size</label>
+      <input type="text" id="armySize" value="Small Army Size (100pts)">
+    </div>
+    <div class="field">
+      <label for="armyEra">Era / Period</label>
+      <input type="text" id="armyEra" value="(from late 8th to 13th century)">
+    </div>
+    <div class="field">
+      <label for="aggression">Aggression</label>
+      <input type="number" id="aggression" value="4" min="0" max="10">
+    </div>
+	
+    <div class="field">
+      <label for="terrain">Terrain</label>
+      <input type="text" id="terrain" value="Littoral / Arable / Woods">
+    </div>
+	
+	<div class="field">
+      <label for="pointsLimit">Points Limit</label>
+      <input type="number" id="pointsLimit" value="100" min="10" step="1">
+    </div>
+	
+	<div class="field full-span">
+      <label for="freeNotes">Custom Army Notes :</label>
+      <textarea id="freeNotes" rows="1" placeholder="Special rules, and Spells notes..."></textarea>
+    </div>
+  </div>
+
+  <!-- Action Toolbar -->
+  <div class="toolbar">
+    <div class="btn-group">
+      <button class="primary" onclick="addTroop(false)">+ Add Standard Troop</button>
+      <button class="mythic-btn" onclick="addTroop(true)">+ Add Magical / Mythic Troop</button>
+      <button onclick="resetSelectedArmy()">Reset Selected Army</button>
+    </div>
+    <div class="btn-group">
+      <button onclick="copySummary()">Copy Text Roster</button>
+      <button onclick="downloadFile('txt')">Download .TXT</button>
+      <button onclick="downloadFile('csv')">Download .CSV</button>
+    </div>
+  </div>
+
+  <!-- Column Headers -->
+  <div class="col-headers">
+    <div>Unit / Option Name</div>
+    <div>Troop Type &amp; Traits</div>
+    <div style="text-align:center;">Min–Max</div>
+    <div style="text-align:center;">Pts / Mod</div>
+    <div style="text-align:center;">Quantity</div>
+    <div style="text-align:right;">Subtotal</div>
+    <div></div>
+  </div>
+
+  <!-- Standard Troops Container -->
+  <div class="section-title">
+    <span>General &amp; Standard Troops</span>
+    <span id="standardSubTotal">0 pts</span>
+  </div>
+  <div id="standardContainer"></div>
+
+  <!-- Magical & Mythic Troops Container -->
+  <div class="section-title mythic">
+    <span>Magical &amp; Mythic Troops</span>
+    <span id="mythicSubTotal">0 pts</span>
+  </div>
+  <div id="mythicContainer"></div>
+
+  <div class="export-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>Live Army Roster Preview</strong>
+      <span id="copyFeedback" style="font-size:0.82rem; color:#15803d; font-weight:600;"></span>
+    </div>
+    <textarea id="rosterOutput" readonly></textarea>
+  </div>
+</div>
+
+<script src="dbf-catalog.js"></script>
+<script src="dbf-core.js"></script>
+<script src="dbf-armies.js"></script>
+
+<script>
+const BUILTIN_ARMIES = window.DBF_BUILTIN_ARMIES || {};
+
+// Catalogues et noyau sont charges par dbf-catalog.js / dbf-core.js
+const DBF_TROOP_CATALOG = window.DBF_TROOP_CATALOG || [];
+const DBF_TRAIT_CATALOG = window.DBF_TRAIT_CATALOG || [];
+
+const STORAGE_KEY = "dbf_army_library_v1";
+let armyLibrary = {};
+let currentArmyId = null;
+let troops = [];
+
+
+
+
+// uid, escapeHtml, formatMod, stripCustomFlags, normaliseTroops, le calcul des
+// points, le roster et le stockage vivent dans dbf-core.js, partagé avec la v9.
+
+function autoResizeTextarea(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
+
+function initLibrary() {
+  armyLibrary = loadArmyLibrary(BUILTIN_ARMIES, STORAGE_KEY);
+  populateSelector();
+  // Pas d'id en dur : on ouvre "necromancer" s'il existe, sinon la première armée disponible.
+  const startId = armyLibrary["necromancer"] ? "necromancer" : Object.keys(armyLibrary)[0];
+  if (startId) switchArmy(startId);
+}
+
+function persistCustomArmies() {
+  persistCustomLibrary(armyLibrary, STORAGE_KEY);
+}
+
+function populateSelector() {
+  const sel = document.getElementById("armySelector");
+  sel.innerHTML = "";
+  Object.values(armyLibrary).forEach(army => {
+    const opt = document.createElement("option");
+    opt.value = army.id;
+    opt.textContent = army.name + (army.builtin ? "" : " [Saved]");
+    if (army.id === currentArmyId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const delBtn = document.getElementById("deleteArmyBtn");
+  delBtn.style.display = (armyLibrary[currentArmyId] && !armyLibrary[currentArmyId].builtin) ? "inline-block" : "none";
+}
+
+function switchArmy(armyId) {
+   
+  if (!armyLibrary[armyId]) return;
+  currentArmyId = armyId;
+  
+  const army = JSON.parse(JSON.stringify(armyLibrary[armyId]));
+  document.getElementById("armyName").value = army.name;
+  document.getElementById("armySize").value = army.armySize || "";
+  document.getElementById("armyEra").value = army.era || "";
+  document.getElementById("pointsLimit").value = army.limit;
+  document.getElementById("aggression").value = army.aggression;
+  document.getElementById("terrain").value = army.terrain;
+  document.getElementById("freeNotes").value = army.freeNotes || "";
+  autoResizeTextarea(document.getElementById("freeNotes"));
+ 
+  // Point de normalisation unique (cf. dbf-core.js)
+  troops = normaliseTroops(army.troops);
+
+  const bannerEl = document.getElementById("armyNoteBanner") || document.querySelector(".source-banner");
+  if (bannerEl) {
+    bannerEl.style.display = "block";
+    bannerEl.textContent = army.note || "";
+  }
+
+  populateSelector();
+  render();
+}
+
+function saveCurrentToLibrary() {
+  const name = document.getElementById("armyName")?.value.trim() || "Untitled Army";
+  // Sauvegarder par-dessus une armée officielle ne doit jamais l'écraser :
+  // on crée une copie custom (comportement "duplicate" décrit dans le readme).
+  const current = armyLibrary[currentArmyId];
+  const targetId = (!currentArmyId || (current && current.builtin))
+    ? "custom_" + uid()
+    : currentArmyId;
+  const bannerEl = document.getElementById("armyNoteBanner") || document.querySelector(".source-banner");
+  const freeNotesEl = document.getElementById("freeNotes");
+
+  armyLibrary[targetId] = {
+    id: targetId,
+    builtin: false,
+    name: name,
+    armySize: document.getElementById("armySize")?.value.trim() || "",
+    era: document.getElementById("armyEra")?.value.trim() || "",
+    freeNotes: freeNotesEl ? freeNotesEl.value : "",
+    note: bannerEl ? bannerEl.innerText.trim() : "Custom user-saved DBF army list.",
+    limit: Math.max(0, Number(document.getElementById("pointsLimit")?.value) || 100),
+    aggression: Math.max(0, Number(document.getElementById("aggression")?.value) || 0),
+    terrain: document.getElementById("terrain")?.value.trim() || "",
+    troops: JSON.parse(JSON.stringify(troops))
+  };
+
+  currentArmyId = targetId;
+  if (typeof persistCustomArmies === "function") persistCustomArmies();
+  if (typeof populateSelector === "function") populateSelector();
+  showFeedback(`Saved "${armyLibrary[targetId].name}" to army list!`);
+}
+
+function saveCurrentArmy() {
+  saveCurrentToLibrary();
+}
+
+async function saveToArmiesFile() {
+  // 1. Déterminer l'id cible AVANT toute sauvegarde locale : sauvegarder une armée
+  //    officielle en crée une copie custom, ce qui changerait currentArmyId et
+  //    ferait apparaître un doublon dans dbf-armies.js au lieu de la mettre à jour.
+  const name = document.getElementById("armyName").value.trim() || "New Army";
+  const cleanId = currentArmyId && !currentArmyId.startsWith("custom_")
+    ? currentArmyId
+    : slugifyArmyId(name);
+
+  // 2. Sauvegarder l'armée active dans la bibliothèque locale (garde l'édition
+  //    si l'écriture du fichier est ensuite annulée)
+  if (typeof saveCurrentToLibrary === "function") {
+    saveCurrentToLibrary();
+  }
+
+  // 3. Retirer les marqueurs temporaires isCustom pour verrouiller l'armée comme officielle
+  const cleanedTroops = stripCustomFlags(troops);
+
+  // 4. Fusionner avec toutes les armées existantes de BUILTIN_ARMIES
+  const updatedBuiltins = Object.assign({}, BUILTIN_ARMIES);
+  updatedBuiltins[cleanId] = {
+    id: cleanId,
+    builtin: true,
+    name: name,
+    armySize: document.getElementById("armySize").value.trim(),
+    era: document.getElementById("armyEra").value.trim(),
+    note: document.querySelector(".source-banner") ? document.querySelector(".source-banner").innerText.trim() : "",
+    freeNotes: document.getElementById("freeNotes").value,
+    limit: Math.max(0, Number(document.getElementById("pointsLimit").value) || 100),
+    aggression: Math.max(0, Number(document.getElementById("aggression").value) || 0),
+    terrain: document.getElementById("terrain").value.trim(),
+    troops: cleanedTroops
+  };
+
+  // Promotion en mémoire : UNIQUEMENT après une écriture réussie, sinon annuler
+  // le sélecteur de fichier supprimerait l'armée custom sans avoir rien écrit.
+  const applyPromotion = () => {
+    BUILTIN_ARMIES[cleanId] = updatedBuiltins[cleanId];
+    armyLibrary[cleanId] = JSON.parse(JSON.stringify(updatedBuiltins[cleanId]));
+
+    // L'armée promue remplace son ancienne entrée custom : sinon elle apparaissait
+    // deux fois dans la liste et le sélecteur pointait encore sur l'ancienne.
+    if (currentArmyId && currentArmyId !== cleanId
+        && armyLibrary[currentArmyId] && !armyLibrary[currentArmyId].builtin) {
+      delete armyLibrary[currentArmyId];
+    }
+    currentArmyId = cleanId;
+    persistCustomArmies();
+    populateSelector();
+  };
+
+  // 5. Générer le contenu complet du fichier dbf-armies.js
+  const fileContent =
+    "// dbf-armies.js — DBF Army Lists Library\n" +
+    "window.DBF_BUILTIN_ARMIES = " +
+    JSON.stringify(updatedBuiltins, null, 2) +
+    ";\n";
+
+  // 6. Écriture directe dans le fichier (Chrome / Edge) ou téléchargement (Firefox / Safari)
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: "dbf-armies.js",
+        types: [{
+          description: "JavaScript Army Library",
+          accept: { "text/javascript": [".js"] }
+        }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(fileContent);
+      await writable.close();
+      applyPromotion();
+      render();
+      showFeedback(`Updated dbf-armies.js with "${name}"!`);
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return; // Annulé par l'utilisateur : rien n'est promu
+    }
+  }
+
+  // Fallback téléchargement classique si le navigateur ne supporte pas l'écriture directe
+  const blob = new Blob([fileContent], { type: "text/javascript;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "dbf-armies.js";
+  a.click();
+  URL.revokeObjectURL(url);
+  applyPromotion();
+  render();
+  showFeedback(`Downloaded updated dbf-armies.js with "${name}"!`);
+}
+
+function createNewArmy() {
+  const newId = "custom_" + uid();
+  const newArmy = {
+    id: newId,
+    builtin: false,
+    name: "New Custom Army",
+    armySize: "Normal Army Size",
+    era: "",
+    freeNotes: "",
+    note: "",
+    limit: 200,
+    aggression: 0,
+    terrain: "Arable",
+    troops: []
+  };
+  armyLibrary[newId] = newArmy;
+  switchArmy(newId);
+  saveCurrentToLibrary();
+  showFeedback("Created new empty army!");
+}
+
+function deleteSelectedArmy() {
+  if (!armyLibrary[currentArmyId] || armyLibrary[currentArmyId].builtin) return;
+  const deletedName = armyLibrary[currentArmyId].name;
+  delete armyLibrary[currentArmyId];
+  persistCustomArmies();
+  // Pas d'id en dur : on bascule sur la première armée restante.
+  const fallbackId = Object.keys(armyLibrary)[0];
+  if (fallbackId) {
+    switchArmy(fallbackId);
+  } else {
+    currentArmyId = null;
+    troops = [];
+    populateSelector();
+    render();
+  }
+  showFeedback(`Deleted "${deletedName}".`);
+}
+
+function resetSelectedArmy() {
+  switchArmy(currentArmyId);
+  showFeedback("Reset army to saved state.");
+}
+
+function showFeedback(msg) {
+  const fb = document.getElementById("copyFeedback");
+  fb.textContent = msg;
+  setTimeout(() => { if (fb.textContent === msg) fb.textContent = ""; }, 3000);
+}
+
+function render() {
+  const standardContainer = document.getElementById("standardContainer");
+  const mythicContainer = document.getElementById("mythicContainer");
+  standardContainer.innerHTML = "";
+  mythicContainer.innerHTML = "";
+
+  troops.forEach((t, tIdx) => {
+    const card = document.createElement("div");
+    card.className = "troop-card" + (t.mythic ? " mythic" : "");
+
+    const unitTotal = troopPoints(t);
+    const isInvalid = t.qty < t.min || t.qty > t.max;
+	
+		// Show catalog dropdown for newly added custom troops, or normal text input for built-in rows
+    const typeFieldHtml = t.isCustom
+      ? `<select class="inline-input" onchange="selectCatalogType(${tIdx}, this.value)">
+           <option value="${escapeHtml(t.type)}">${escapeHtml(t.type)} (${t.cost} pts)</option>
+           ${DBF_TROOP_CATALOG
+             .filter(item => Boolean(item.mythic) === Boolean(t.mythic) && (item.label || item.name) !== t.type)
+             .map(item => {
+               const lbl = item.label || item.name;
+               return `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)} — ${item.cost} pts</option>`;
+             })
+             .join("")}
+         </select>`
+      : `<input class="inline-input" type="text" value="${escapeHtml(t.type)}" onchange="updateTroopField(${tIdx}, 'type', this.value)">`;
+
+    let subsHtml = "";
+    t.subs.forEach((s, sIdx) => {
+      const subPts = subPoints(s);
+      subsHtml += `
+        <div class="sub-row">
+          <div class="sub-prefix">
+            <span>•</span>
+            <input class="inline-input" type="text" value="${escapeHtml(s.name)}" onchange="updateSubField(${tIdx}, ${sIdx}, 'name', this.value)">
+          </div>
+          
+		  <div>
+            ${s.isCustom
+              ? `<select class="inline-input" onchange="selectCatalogTrait(${tIdx}, ${sIdx}, this.value)">
+                   <option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} (${formatMod(s.mod)} pts)</option>
+                   ${DBF_TRAIT_CATALOG
+                     .filter(item => item.label !== s.name)
+                     .map(item => `<option value="${escapeHtml(item.label)}">${escapeHtml(item.label)} (${formatMod(item.mod)} pts)</option>`)
+                     .join("")}
+                 </select>`
+              : `<input class="inline-input" type="text" value="${escapeHtml(s.type)}" onchange="updateSubField(${tIdx}, ${sIdx}, 'type', this.value)">`
+            }
+          </div>
+          
+		  <div style="display:flex; align-items:center; justify-content:center; gap:3px;">
+            ${s.isCustom
+              ? `<input type="number" min="0" max="99" class="inline-input" style="width:46px; padding:3px 2px; text-align:center;" value="${s.min}" onchange="updateSubField(${tIdx}, ${sIdx}, 'min', Number(this.value))"><span>–</span><input type="number" min="0" max="99" class="inline-input" style="width:46px; padding:3px 2px; text-align:center;" value="${s.max}" onchange="updateSubField(${tIdx}, ${sIdx}, 'max', Number(this.value))">`
+              : `<span class="readonly-badge">${s.min}–${s.max}</span>`
+            }
+          </div>
+		  
+          <!-- Colonne 4 : Coût / Modificateur verrouillé -->
+          <div style="text-align:center;">
+            <span class="readonly-badge">${formatMod(s.mod)} pts</span>
+          </div>
+         
+		 <div class="qty-control">
+            <button class="qty-btn" onclick="changeSubQty(${tIdx}, ${sIdx}, -1)">−</button>
+            <span class="qty-val">${s.qty}</span>
+            <button class="qty-btn" onclick="changeSubQty(${tIdx}, ${sIdx}, 1)">+</button>
+          </div>
+          <div class="row-pts" style="font-size:0.85rem; color:var(--muted);">
+            ${formatMod(subPts)} pts
+          </div>
+          <div style="text-align:right;">
+            <button class="danger" style="padding:3px 7px;" title="Remove Option" onclick="removeSub(${tIdx}, ${sIdx})">×</button>
+          </div>
+        </div>
+      `;
+    });
+
+    card.innerHTML = `
+      <div class="troop-main">
+        <div>
+          <input class="inline-input name" type="text" value="${escapeHtml(t.name)}" onchange="updateTroopField(${tIdx}, 'name', this.value)">
+        </div>
+        <div>
+          ${typeFieldHtml}
+        </div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:3px;">
+          ${t.isCustom
+            ? `<input type="number" min="0" max="99" class="inline-input" style="width:46px; padding:3px 2px; text-align:center;" value="${t.min}" onchange="updateTroopField(${tIdx}, 'min', Number(this.value))"><span>–</span><input type="number" min="0" max="99" class="inline-input" style="width:46px; padding:3px 2px; text-align:center;" value="${t.max}" onchange="updateTroopField(${tIdx}, 'max', Number(this.value))">`
+            : `<span class="readonly-badge">${t.min}–${t.max}</span>`
+          }
+        </div>
+        <div style="text-align:center;">
+          <span class="readonly-badge">${t.cost} pts</span>
+        </div>
+        <div class="qty-control">
+          <button class="qty-btn" onclick="changeTroopQty(${tIdx}, -1)">−</button>
+          <span class="qty-val">${t.qty}</span>
+          <button class="qty-btn" onclick="changeTroopQty(${tIdx}, 1)">+</button>
+          ${isInvalid ? `<span class="minmax-badge invalid" title="Outside Min-Max (${t.min}-${t.max})">!</span>` : ""}
+        </div>
+        <div class="row-pts">${unitTotal} pts</div>
+        <div style="text-align:right;">
+          <button class="danger" style="padding:4px 8px;" title="Delete Troop" onclick="removeTroop(${tIdx})">×</button>
+        </div>
+      </div>
+      <div class="sub-options">
+        ${subsHtml}
+        <button class="add-sub-link" onclick="addSubOption(${tIdx})">+ Add Option / Modifier</button>
+      </div>
+    `;
+
+    if (t.mythic) {
+      mythicContainer.appendChild(card);
+    } else {
+      standardContainer.appendChild(card);
+    }
+  });
+
+  recalculate();
+}
+
+function recalculate() {
+  const limit = Math.max(0, Number(document.getElementById("pointsLimit").value) || 0);
+  const armyName = document.getElementById("armyName").value || "DBF Army";
+  const armySize = document.getElementById("armySize").value || "";
+  const era = document.getElementById("armyEra").value || "";
+  const aggression = Math.max(0, Number(document.getElementById("aggression").value) || 0);
+  const terrain = document.getElementById("terrain").value || "";
+  const freeNotesEl = document.getElementById("freeNotes");
+  autoResizeTextarea(freeNotesEl);
+  const freeNotes = freeNotesEl.value.trim();
+
+  // Tout le calcul vient du noyau — aucune formule n'est redéfinie ici.
+  const totals = armyTotals(troops);
+  const grandTotal = totals.total;
+  const remaining = limit - grandTotal;
+
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setTxt("totalPointsDisplay", grandTotal);
+  setTxt("budgetLimitDisplay", limit);
+  setTxt("remainingPointsDisplay", remaining);
+  setTxt("totalStandsDisplay", totals.stands);
+  setTxt("standardSubTotal", `${totals.standard} pts`);
+  setTxt("mythicSubTotal", `${totals.mythic} pts`);
+
+  const totalEl = document.getElementById("totalPointsDisplay");
+  const remEl = document.getElementById("remainingPointsDisplay");
+  if (totalEl && remEl) {
+    const cls = remaining < 0 ? "stat-value over" : "stat-value valid";
+    totalEl.className = cls;
+    remEl.className = cls;
+  }
+
+  document.getElementById("rosterOutput").value = rosterText({
+    name: armyName, size: armySize, era, aggression, terrain, limit, notes: freeNotes
+  }, troops);
+}
+
+function updateTroopField(tIdx, field, value) {
+  if (field === "min" || field === "max") {
+    value = Math.max(0, Number(value) || 0);
+  }
+  troops[tIdx][field] = value;
+  if (field === "min" && troops[tIdx].max < value) {
+    troops[tIdx].max = value;
+  }
+  render();
+}
+
+function updateSubField(tIdx, sIdx, field, value) {
+  if (field === "min" || field === "max") {
+    value = Math.max(0, Number(value) || 0);
+  }
+  troops[tIdx].subs[sIdx][field] = value;
+  if (field === "min" && troops[tIdx].subs[sIdx].max < value) {
+    troops[tIdx].subs[sIdx].max = value;
+  }
+  render();
+}
+
+function changeTroopQty(tIdx, delta) {
+  const next = (Number(troops[tIdx].qty) || 0) + delta;
+  if (next < 0) return;
+  troops[tIdx].qty = next;
+  render();
+}
+
+function changeSubQty(tIdx, sIdx, delta) {
+  const s = troops[tIdx].subs[sIdx];
+  const next = (Number(s.qty) || 0) + delta;
+  if (next < 0) return;
+  if (next > s.max) return;
+  s.qty = next;
+  render();
+}
+
+function addTroop(isMythic) {
+  const defaultEntry = DBF_TROOP_CATALOG.find(item => item.mythic === Boolean(isMythic)) || {
+    label: isMythic ? "Beast (Fast)" : "Blades (Solid)",
+    cost: isMythic ? 4 : 6
+  };
+  troops.push({
+    id: uid(),
+    mythic: Boolean(isMythic),
+    isCustom: true,
+    name: isMythic ? "New Mythic Unit" : "New Standard Unit",
+    type: defaultEntry.label,
+    min: 0,
+    max: 4,
+    cost: defaultEntry.cost,
+    qty: 1,
+    subs: []
+  });
+  render();
+}
+function removeTroop(tIdx) {
+  troops.splice(tIdx, 1);
+  render();
+}
+
+function addSubOption(tIdx) {
+  troops[tIdx].subs.push({
+    id: uid(),
+    isCustom: true,
+    name: "New Upgrade / Option",
+    type: "Trait",
+    min: 0,
+    max: 1,
+    mod: 1,
+    qty: 0
+  });
+  render();
+}
+
+function removeSub(tIdx, sIdx) {
+  troops[tIdx].subs.splice(sIdx, 1);
+  render();
+}
+
+function copySummary() {
+  const ta = document.getElementById("rosterOutput");
+  ta.select();
+  navigator.clipboard.writeText(ta.value);
+  showFeedback("Copied roster to clipboard!");
+}
+
+function downloadFile(format) {
+  const armyName = (document.getElementById("armyName").value || "dbf_army").replace(/[^a-z0-9_-]/gi, "_");
+  let content = "";
+  let mime = "text/plain;charset=utf-8";
+
+  if (format === "txt") {
+    content = document.getElementById("rosterOutput").value;
+  } else {
+    mime = "text/csv;charset=utf-8";
+    const rows = [["Category", "Unit / Option", "Troop Type", "Min", "Max", "Cost / Mod", "Qty", "Subtotal Pts"]];
+    troops.forEach(t => {
+      const cat = t.mythic ? "Magical & Mythic" : "Standard";
+      rows.push([cat, t.name, t.type, t.min, t.max,
+        Number(t.cost) || 0, Number(t.qty) || 0, troopPoints(t)]);
+      t.subs.forEach(s => {
+        rows.push([cat + " (Option)", "  • " + s.name, s.type, s.min, s.max,
+          s.mod, s.qty, subPoints(s)]);
+      });
+    });
+	const freeNotes = document.getElementById("freeNotes").value.trim();
+    if (freeNotes) {
+      rows.push(["Notes", freeNotes, "", "", "", "", "", ""]);
+    }
+    content = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  }
+
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${armyName}.${format}`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportJsonFile() {
+  const dataStr = JSON.stringify(armyLibrary, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "dbf_army_library.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function copyArmyAsJS() {
+  const name = document.getElementById("armyName").value.trim() || "New Army";
+  // Generate a clean JS key from the army name (e.g., "High Elves" -> "high_elves")
+  const cleanId = slugifyArmyId(name);
+
+  const armyObj = {
+    id: cleanId,
+    builtin: true,
+    name: name,
+    armySize: document.getElementById("armySize").value.trim(),
+    era: document.getElementById("armyEra").value.trim(),
+    note: document.getElementById("armyNoteBanner") ? document.getElementById("armyNoteBanner").innerText.trim() : "",
+    freeNotes: document.getElementById("freeNotes").value,
+    limit: Number(document.getElementById("pointsLimit").value) || 100,
+    aggression: Number(document.getElementById("aggression").value) || 0,
+    terrain: document.getElementById("terrain").value.trim(),
+    troops: stripCustomFlags(troops)
+  };
+
+  // Format cleanly as a ready-to-paste property inside BUILTIN_ARMIES
+  const jsBlock = `  ${cleanId}: ${JSON.stringify(armyObj, null, 4).replace(/\n/g, "\n  ")},\n`;
+
+  navigator.clipboard.writeText(jsBlock).then(() => {
+    const fb = document.getElementById("copyFeedback");
+    if (fb) {
+      fb.textContent = `Copied "${cleanId}" JS code to clipboard! Paste it inside BUILTIN_ARMIES.`;
+      setTimeout(() => fb.textContent = "", 4000);
+    } else {
+      alert(`Copied "${cleanId}" JS code to clipboard! Paste it inside BUILTIN_ARMIES.`);
+    }
+  });
+}
+
+
+
+
+
+function importJsonFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const imported = JSON.parse(e.target.result);
+      let count = 0;
+      Object.keys(imported).forEach(k => {
+        if (imported[k] && Array.isArray(imported[k].troops)) {
+          const id = imported[k].builtin ? "imported_" + uid() : k;
+          armyLibrary[id] = { ...imported[k], id, builtin: false };
+          count++;
+        }
+      });
+      persistCustomArmies();
+      populateSelector();
+      showFeedback(`Imported ${count} army list(s)!`);
+    } catch (err) {
+      alert("Invalid JSON file.");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function selectCatalogType(tIdx, selectedLabel) {
+  // Certains labels existent à la fois en version standard et mythique :
+  // on cherche d'abord dans la moitié du catalogue correspondant à la troupe.
+  const isMythic = Boolean(troops[tIdx].mythic);
+  const entry =
+    DBF_TROOP_CATALOG.find(item => item.label === selectedLabel && Boolean(item.mythic) === isMythic) ||
+    DBF_TROOP_CATALOG.find(item => item.label === selectedLabel);
+  if (entry) {
+    troops[tIdx].type = entry.label;
+    troops[tIdx].cost = entry.cost;
+    render();
+  }
+}
+
+function selectCatalogTrait(tIdx, sIdx, selectedLabel) {
+  const entry = DBF_TRAIT_CATALOG.find(item => item.label === selectedLabel);
+  if (entry) {
+    troops[tIdx].subs[sIdx].name = entry.label;
+    troops[tIdx].subs[sIdx].type = entry.type;
+    troops[tIdx].subs[sIdx].mod = entry.mod;
+    render();
+  }
+}
+
+["armyName", "armySize", "armyEra", "pointsLimit", "aggression", "terrain", "freeNotes"].forEach(id => {
+  document.getElementById(id).addEventListener("input", recalculate);
+});
+
+initLibrary();
+</script>
+</body>
+</html>
