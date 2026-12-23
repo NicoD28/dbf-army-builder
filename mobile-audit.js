@@ -150,12 +150,30 @@ const AUDIT = `(() => {
     })(),
   };
 
-  // 6. hauteur totale : combien de defilement pour l'armee ouverte
+  // 6. la croix de suppression doit etre ancree en haut a droite de sa tuile,
+  //    pas reléguée seule sur une rangee en bas
+  let croix = null;
+  const carte = document.querySelector(".troop-card");
+  if (carte) {
+    const c = carte.getBoundingClientRect();
+    const d = carte.querySelector(".row .del");
+    if (d) {
+      const r = d.getBoundingClientRect();
+      const nom = carte.querySelector(".row .c-name input");
+      croix = {
+        duHaut: Math.round(r.top - c.top),
+        duDroit: Math.round(c.right - r.right),
+        chevauche: nom ? nom.getBoundingClientRect().right > r.left : false,
+      };
+    }
+  }
+
+  // 7. hauteur totale : combien de defilement pour l'armee ouverte
   const hauteur = document.documentElement.scrollHeight;
 
   return JSON.stringify({ vw, sw, deborde, petites: petites.slice(0, 10),
     nbPetites: petites.length, nbInteractifs: interactifs.length,
-    zoomants, mq, app, hauteur });
+    zoomants, mq, app, croix, hauteur });
 })()`;
 
 /* ------------------------------------------------------------------ */
@@ -256,6 +274,10 @@ const AUDIT = `(() => {
     ok("compteurs et jauge restent visibles",
       r.entete.compteurs && r.entete.jauge,
       `compteurs=${r.entete.compteurs} jauge=${r.entete.jauge}`);
+    ok("croix de suppression en haut a droite de la tuile",
+      r.croix && r.croix.duHaut < 24 && r.croix.duDroit < 24 && !r.croix.chevauche,
+      r.croix ? `${r.croix.duHaut}px du haut, ${r.croix.duDroit}px du droit` +
+        (r.croix.chevauche ? ", chevauche le nom" : "") : "croix introuvable");
     console.log("        total " + r.app.total + " pts, " + r.app.stands +
       " stands, " + r.app.cartes + " cartes | bouton fichier : " + r.app.boutonFichier +
       " | hauteur de page " + r.hauteur + "px");

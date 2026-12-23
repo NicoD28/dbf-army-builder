@@ -1059,6 +1059,28 @@ textarea.input {
   }
   .qty { margin: 0; }
   .row-total { text-align: left; }
+
+  /* La croix de suppression se retrouvait seule sur une rangée en bas de la
+     tuile, loin de ce qu'elle supprime. On la sort du flux de la grille pour
+     l'ancrer en haut à droite, avec une réserve à droite du nom pour que les
+     deux ne se chevauchent pas. */
+  .troop-card { position: relative; }
+  .row > :last-child {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+  }
+  .row > .c-name { padding-right: 42px; }
+
+  /* idem pour chaque option, ancrée en haut à droite de SA ligne */
+  .sub-row { position: relative; }
+  .sub-row > :last-child {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .sub-row > .c-name { padding-right: 42px; }
+
   .del { margin-left: 0; }
 
   /* compteurs et bouton de thème sur la MÊME ligne : un bouton seul sur sa
