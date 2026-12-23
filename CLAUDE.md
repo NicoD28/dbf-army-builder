@@ -49,7 +49,9 @@ v9-only differences from v8, all additive: catalog fields are plain text inputs 
 
 > The picker is attached to **every** row, and `selectCatalogType` applies the cost everywhere. It was once restricted to `isCustom` rows, on the reasoning that a locked-cost row shouldn't advertise prices it won't apply — but that removed the ability to change the type of a unit already in the list: you had to add a new unit to get the catalog back. Letting the cost follow on all rows fixes both problems at once. `isCustom` now governs only min/max editability. `tests.js` asserts one picker per unit and per option.
 >
-> `selectCatalogTrait` sets `type` and `mod` but overwrites `name` **only when it is empty or still the default placeholder** — armies in `dbf-armies.js` carry hand-written wording ("Upgrade Mage (per Level, Mage level 2 to 5)") that must survive picking a catalog trait. Free text lands in `type` and leaves `mod` alone.
+> `selectCatalogTrait` sets `type` and `mod`, and makes `name` **follow the chosen trait** — on every change, not just the first. It skips the rename only when the current name was authored by a human: armies in `dbf-armies.js` carry hand-written wording ("Upgrade Mage (per Level, Mage level 2 to 5)") that must survive.
+>
+> The two cases are told apart **without storing any state**: if the current name is itself a catalog label, it was auto-filled and may be replaced; if it is not, it came from the user or the file and is left alone. An earlier version only filled the placeholder, which froze the name after the first pick.
 >
 Also v9-only: `updateTroopField`/`updateSubField` also clamp `min` down when `max` is lowered; `render()` delegates markup to `troopRowHtml()` / `subRowHtml()` and writes `innerHTML` once per container instead of appending nodes; `recalculate()` additionally drives the budget rail and the validation panel; `showFeedback()` renders a toast rather than inline text.
 

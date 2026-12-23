@@ -413,13 +413,25 @@ function v9Suite() {
   check("le type du trait est appliqué", S.troops[idx].subs[0].type === "Elite");
   check("l'intitulé par défaut est rempli", S.troops[idx].subs[0].name === "Upgrade to Elite",
     JSON.stringify(S.troops[idx].subs[0].name));
-  // un intitulé rédigé (ou venant du fichier d'armées) ne doit pas être écrasé
-  S.troops[idx].subs[0].name = "Mon intitulé à moi";
+
+  // L'intitulé doit SUIVRE aux changements suivants, pas se figer au premier.
   S.selectCatalogTrait(idx, 0, "Upgrade to Fear");
-  check("un intitulé existant est préservé",
+  check("l'intitulé suit un 2e changement de trait",
+    S.troops[idx].subs[0].name === "Upgrade to Fear", S.troops[idx].subs[0].name);
+  S.selectCatalogTrait(idx, 0, "Upgrade to Barding");
+  check("et un 3e", S.troops[idx].subs[0].name === "Upgrade to Barding",
+    S.troops[idx].subs[0].name);
+  check("le modificateur suit aussi", S.troops[idx].subs[0].mod === 1);
+
+  // ... mais un intitulé rédigé à la main, ou venant du fichier d'armées,
+  // ne doit jamais être écrasé.
+  S.troops[idx].subs[0].name = "Mon intitulé à moi";
+  S.selectCatalogTrait(idx, 0, "Upgrade to Elite");
+  check("un intitulé rédigé est préservé",
     S.troops[idx].subs[0].name === "Mon intitulé à moi", S.troops[idx].subs[0].name);
-  check("mais le trait change bien", S.troops[idx].subs[0].type === "Fear" &&
-    S.troops[idx].subs[0].mod === 1);
+  check("mais le trait change bien", S.troops[idx].subs[0].type === "Elite" &&
+    S.troops[idx].subs[0].mod === 2);
+
   check("le séparateur n'existe dans aucun label",
     !S.DBF_TROOP_CATALOG.concat(S.DBF_TRAIT_CATALOG).some(i => i.label.includes("·")));
 
@@ -433,6 +445,20 @@ function v9Suite() {
     S.troops[idx].subs[0].type === "Mon trait maison", S.troops[idx].subs[0].type);
   check("le modificateur ne bouge pas hors catalogue",
     S.troops[idx].subs[0].mod === modAvant, S.troops[idx].subs[0].mod + " vs " + modAvant);
+
+  section("Une option venant du fichier d'armées garde sa formulation");
+  // Cas réel : les armées officielles ont des intitulés détaillés
+  // (« Upgrade Mage (per Level, Mage level 2 to 5) ») que changer de trait
+  // ne doit pas remplacer par le libellé générique du catalogue.
+  S.switchArmy("necromancer");
+  const intituleFichier = S.troops[0].subs[0].name;
+  check("l'intitulé du fichier n'est pas un libellé de catalogue",
+    !S.DBF_TRAIT_CATALOG.some(i => i.label === intituleFichier), intituleFichier);
+  S.selectCatalogTrait(0, 0, "Upgrade to Fear");
+  check("il est préservé après changement de trait",
+    S.troops[0].subs[0].name === intituleFichier, S.troops[0].subs[0].name);
+  check("mais le trait change bien", S.troops[0].subs[0].type === "Fear" &&
+    S.troops[0].subs[0].mod === 1);
 
   section("Le catalogue est accessible sur TOUTE ligne");
   // Regression : le sélecteur avait été restreint aux lignes ajoutées dans

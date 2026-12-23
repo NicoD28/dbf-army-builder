@@ -1997,12 +1997,21 @@ function selectCatalogTrait(tIdx, sIdx, raw) {
   if (entry) {
     sub.type = entry.type;
     sub.mod = entry.mod;
-    // L'intitulé de la colonne 1 appartient à l'utilisateur : les armées du
-    // fichier y ont une formulation détaillée (« Upgrade Mage (per Level,
-    // Mage level 2 to 5) ») qu'il ne faut pas remplacer par le libellé
-    // générique du catalogue. On ne le remplit que s'il est encore vide ou
-    // laissé à sa valeur par défaut.
-    if (!sub.name || sub.name === "New Upgrade / Option") sub.name = entry.label;
+
+    // L'intitulé doit SUIVRE le trait choisi, y compris aux changements
+    // suivants — sinon il se fige au premier choix. Mais il ne doit pas
+    // écraser une formulation rédigée à la main, ni celle des armées du
+    // fichier (« Upgrade Mage (per Level, Mage level 2 to 5) »).
+    //
+    // On distingue les deux sans stocker d'état : si l'intitulé actuel est
+    // lui-même un libellé du catalogue, c'est qu'il avait été rempli
+    // automatiquement, donc on peut le remplacer. S'il n'en est pas un,
+    // il vient de l'utilisateur ou du fichier : on n'y touche pas.
+    const rempliAutomatiquement =
+      !sub.name ||
+      sub.name === "New Upgrade / Option" ||
+      Boolean(findTraitEntry(sub.name).entry);
+    if (rempliAutomatiquement) sub.name = entry.label;
   } else {
     sub.type = label;            // saisie libre : le modificateur ne bouge pas
   }
