@@ -12,9 +12,19 @@
 // Pour forcer tous les appareils a repartir d'un cache neuf, incrementer
 // CACHE_VERSION : l'ancien cache est supprime a l'activation.
 
+// CacheStorage est partage par toute l'ORIGINE, pas par la portee du worker :
+// sur nicod28.github.io, tous les projets GitHub Pages du compte s'y melangent.
+// La purge ne doit donc viser que nos propres caches, d'ou le prefixe.
+//
 // v2 : repart d'un cache neuf pour purger les installations piegees par
 // l'absence de waitUntil (voir le gestionnaire fetch plus bas).
-const CACHE_VERSION = "dbf-v2";
+const CACHE_PREFIX = "dbf-";
+const CACHE_VERSION = CACHE_PREFIX + "v2";
+
+// NOTE : ce fichier ne touche QUE CacheStorage. Les armees enregistrees vivent
+// dans localStorage (cle dbf_army_library_v1, cf. dbf-core.js), une API
+// separee qu'aucun caches.delete() ne peut atteindre. Ne jamais ajouter
+// d'acces au stockage ici.
 
 const SHELL = [
   "./dbf-list-builder-v9.html",
@@ -42,7 +52,9 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE_VERSION).map(k => caches.delete(k))
+        keys
+          .filter(k => k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_VERSION)
+          .map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );

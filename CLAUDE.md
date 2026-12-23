@@ -131,6 +131,12 @@ v9 is touch-ready but **not yet hosted**, which is the actual blocker: a phone c
 
 `sw.js` is stale-while-revalidate: cached response first (instant start, works with no signal), network refresh in the background, so an updated `dbf-armies.js` on the server appears on the *next* load. Bump `CACHE_VERSION` to force every device onto a fresh cache; the old one is deleted on activate. `install` tolerates a missing file rather than failing the whole `addAll`.
 
+**Saved armies are not in the cache.** They live in `localStorage` (`dbf_army_library_v1`, written by `dbf-core.js`); `sw.js` touches only CacheStorage, a separate API that `caches.delete()` cannot reach. Bumping `CACHE_VERSION` is therefore safe for user data. Never add storage access to `sw.js` — `tests.js` fails if the worker's code so much as mentions `localStorage`/`indexedDB` (comments are stripped first, since they legitimately discuss it).
+
+The browser's **"Clear site data"** is a different matter: it wipes `localStorage` too, so armies are lost. Tell users to Export JSON first.
+
+**CacheStorage is per-origin, not per-scope.** On `nicod28.github.io` every GitHub Pages project of the account shares it, so the activate purge is restricted to names starting with `CACHE_PREFIX` (`dbf-`). Deleting every cache that isn't the current one would destroy a neighbouring project's.
+
 **Two bugs that cost an afternoon, both now pinned by tests:**
 
 - `event.waitUntil(fromNetwork)` is **mandatory**. Without it the browser may stop the worker the moment the cached response is delivered, killing the in-flight revalidation before `cache.put` lands — so the cache never updates and reloading never helps, however many times. Mobile is worst-hit: workers are stopped aggressively to save battery.

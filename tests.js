@@ -574,7 +574,10 @@ function pwaSuite() {
 
   section("Service worker");
   const sw = read("sw.js");
-  check("version de cache déclarée", /CACHE_VERSION\s*=\s*"/.test(sw));
+  // Les commentaires sont retirés : ils parlent de localStorage pour expliquer
+  // précisément qu'on n'y touche pas, et feraient échouer le contrôle suivant.
+  const swCode = sw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  check("version de cache déclarée", /CACHE_VERSION\s*=/.test(swCode));
   // Sans waitUntil, le navigateur peut arrêter le worker dès que la réponse du
   // cache est délivrée, ce qui tue la requête de rafraîchissement en vol : la
   // mise à jour n'arrive alors JAMAIS, quel que soit le nombre de rechargements.
@@ -587,6 +590,13 @@ function pwaSuite() {
   check("ancien cache purgé à l'activation", sw.includes("caches.delete"));
   check("les requêtes non-GET sont ignorées", sw.includes('request.method !== "GET"'));
   check("les origines tierces sont ignorées", sw.includes("self.location.origin"));
+  // Les armées enregistrées vivent dans localStorage (dbf_army_library_v1).
+  // Le service worker ne doit JAMAIS y toucher : une purge de cache ne peut
+  // pas les effacer tant qu'il se limite à CacheStorage.
+  check("le worker ne touche pas au stockage des armées",
+    !/localStorage|sessionStorage|indexedDB|dbf_army_library/.test(swCode));
+  check("la purge est limitée aux caches du projet (préfixe)",
+    /CACHE_PREFIX/.test(sw) && /indexOf\(CACHE_PREFIX\) === 0/.test(sw));
 
   // Le piège : ajouter un fichier a l'app sans l'ajouter au cache ⇒ il manque
   // hors-ligne, et personne ne s'en aperçoit avant d'être sans réseau.
@@ -687,14 +697,19 @@ function swRuntimeSuite() {
     check("7 ressources mises en cache", stores.get(cacheName).size === 7,
       stores.get(cacheName).size);
 
-    // --- activate : un cache d'une version precedente doit disparaitre ---
+    // --- activate : purger nos anciennes versions, SANS toucher au reste ---
     stores.set("dbf-vieux", new Map([["x", {}]]));
+    // CacheStorage est partagé par toute l'origine : sur nicod28.github.io,
+    // un autre projet GitHub Pages du même compte aurait ses caches ici.
+    stores.set("autre-projet-v3", new Map([["y", {}]]));
     let activated = null;
     handlers.activate({ waitUntil: p => { activated = p; } });
     return activated.then(() => {
       section("Activation");
       check("l'ancien cache est purgé", !stores.has("dbf-vieux"));
       check("le cache courant est conservé", stores.has(cacheName));
+      check("le cache d'un autre projet de la même origine est épargné",
+        stores.has("autre-projet-v3"), [...stores.keys()].join(", "));
 
       section("Stratégie de réponse");
       // waitUntil est capturé : sans lui le navigateur peut arrêter le worker
