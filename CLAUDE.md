@@ -47,7 +47,9 @@ v9-only differences from v8, all additive: catalog fields are plain text inputs 
 >
 > `HINT_SEP` / `stripHint()` survive from the datalist era only to tolerate values typed or pasted in the old `label   ·   6 pts` form.
 
-> The catalog is offered **only on `isCustom` rows**, because only there does picking an entry apply its cost. A locked row (loaded from `dbf-armies.js`) keeps a plain text input: attaching a list that advertises `… · 16 pts` would promise a price `updateTroopField` never applies. Same rule for sub-option traits. `tests.js` asserts both halves.
+> The picker is attached to **every** row, and `selectCatalogType` applies the cost everywhere. It was once restricted to `isCustom` rows, on the reasoning that a locked-cost row shouldn't advertise prices it won't apply — but that removed the ability to change the type of a unit already in the list: you had to add a new unit to get the catalog back. Letting the cost follow on all rows fixes both problems at once. `isCustom` now governs only min/max editability. `tests.js` asserts one picker per unit and per option.
+>
+> `selectCatalogTrait` sets `type` and `mod` but overwrites `name` **only when it is empty or still the default placeholder** — armies in `dbf-armies.js` carry hand-written wording ("Upgrade Mage (per Level, Mage level 2 to 5)") that must survive picking a catalog trait. Free text lands in `type` and leaves `mod` alone.
 >
 Also v9-only: `updateTroopField`/`updateSubField` also clamp `min` down when `max` is lowered; `render()` delegates markup to `troopRowHtml()` / `subRowHtml()` and writes `innerHTML` once per container instead of appending nodes; `recalculate()` additionally drives the budget rail and the validation panel; `showFeedback()` renders a toast rather than inline text.
 
@@ -119,6 +121,8 @@ v9 is touch-ready but **not yet hosted**, which is the actual blocker: a phone c
 - `@media (pointer: coarse)` — keyed on the *primary pointer*, not viewport width, so a touchscreen laptop with a mouse keeps the dense desktop layout. Raises controls to 34–40 px and stretches `::after` hit areas to 44 px.
 - **All form fields are 16 px under coarse pointers.** Below 16 px iOS auto-zooms on focus and never zooms back. The rule must list the *class* selectors (`.input`, `.select`, `.cell-input`, `.mini`): `.input` (0,1,0) beats a bare `input` (0,0,1), so an element-only rule silently leaves fields at 13 px. `tests.js` checks each class.
 - `inputmode="numeric"` on every number field; `viewport-fit=cover` + `env(safe-area-inset-*)` for notches.
+- **Sticky header, compact while scrolling.** The full header is 227 px — 34 % of an iPhone SE, lost permanently because it is sticky. Rather than amputating the title, `syncHeaderOffset()` sets a *negative* `top` on `.topbar` equal to the scoreboard's offset inside it: the title block scrolls away, the counters and budget gauge stay pinned. 227 px → **64 px (10 %)**, with the whole header still visible on arrival.
+  Two things this depends on, both easy to break: the offset is measured from the **scoreboard's real position**, not from the title height (that approximation clipped the counters whenever the layout shifted); and the mobile header is forced into a deterministic two-row layout (`.brand { flex: 0 0 100% }`, `.scoreboard { flex: 1 1 0; min-width: 0 }`) because with `flex-basis: auto` the wrap point moved with the viewport — counters jumping up onto the title row on some widths, the theme button dropping to a third row on others. `mobile-audit.js` fails if the sticky header exceeds 15 % or the counters get clipped.
 - `applyPlatformCapabilities()` hides *Save to dbf-armies.js* when `isTouchPrimary() && !canWriteLibraryFile()` — there is no File System Access API on mobile and no folder to put the file back into. The condition needs **both**: desktop Firefox/Safari lack the API but still have a working download fallback.
 
 ### Installable / offline (PWA)

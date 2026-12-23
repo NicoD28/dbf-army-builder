@@ -1060,8 +1060,21 @@ textarea.input {
   .row-total { text-align: left; }
   .del { margin-left: 0; }
 
-  .scoreboard { margin-left: 0; width: 100%; overflow-x: auto; }
-  .stat { min-width: 72px; padding: 2px 10px; }
+  /* compteurs et bouton de thème sur la MÊME ligne : un bouton seul sur sa
+     rangée coûtait 58px d'un en-tête déjà trop haut.
+     min-width:0 est indispensable : sans lui un conteneur flex refuse de
+     passer sous sa largeur min-content (ici « REMAINING »), et le bouton
+     était repoussé à la ligne suivante malgré overflow-x. */
+  .topbar-inner { padding-top: 9px; padding-bottom: 9px; gap: 12px; }
+  /* Mise en page déterministe en deux rangées : titre seul, puis compteurs +
+     bouton. Sans cela le repli variait selon la largeur — tantôt les compteurs
+     remontaient sur la ligne du titre (plus rien ne pouvait défiler), tantôt
+     le bouton descendait sur une troisième rangée. */
+  .brand { flex: 0 0 100%; }
+  /* base 0 et non auto : avec « auto », le retour à la ligne est décidé sur la
+     largeur de CONTENU des compteurs, qui dépasse 360px. */
+  .scoreboard { margin-left: 0; flex: 1 1 0; width: auto; min-width: 0; overflow-x: auto; }
+  .stat { min-width: 68px; padding: 2px 9px; }
   .stat:first-child { padding-left: 0; }
   .select { min-width: 0; flex: 1 1 180px; }
 }
@@ -1300,6 +1313,34 @@ function applyTheme(theme) {
 function toggleTheme() {
   const now = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
   applyTheme(now);
+}
+
+/* ============================================================
+   En-tête compact sur mobile
+
+   L'en-tête complet occupait 227px, soit 34% d'un écran d'iPhone SE — et
+   comme il est collant, cette place était perdue en permanence. Plutôt que
+   d'amputer le titre, on décale la position collante de la hauteur du bloc
+   titre : celui-ci défile hors de l'écran, les compteurs et la jauge restent
+   épinglés. On voit l'en-tête entier à l'arrivée, et les points restent sous
+   les yeux pendant la construction.
+
+   La hauteur est mesurée plutôt que devinée : elle dépend du nombre de lignes
+   sur lesquelles le titre se replie, donc de la largeur de l'appareil.
+   ============================================================ */
+function syncHeaderOffset() {
+  const bar = document.querySelector(".topbar");
+  const board = document.querySelector(".scoreboard");
+  if (!bar || !board) return;
+  const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  if (!coarse) { bar.style.top = ""; return; }      // au pointeur fin, tout reste visible
+
+  // Le décalage se mesure sur la position RÉELLE des compteurs dans l'en-tête,
+  // pas sur la hauteur du bloc titre + l'interligne : cette approximation
+  // rognait le haut des compteurs dès que la mise en page changeait un peu.
+  // L'écart entre les deux ne dépend pas du défilement, ils bougent ensemble.
+  const ecart = board.getBoundingClientRect().top - bar.getBoundingClientRect().top;
+  bar.style.top = "-" + Math.max(0, Math.round(ecart - 6)) + "px";   // 6px d'air au-dessus
 }
 
 /* ============================================================
@@ -1660,18 +1701,15 @@ function troopRowHtml(t, tIdx) {
 
   // Les lignes ajoutées dans l'app (isCustom) pilotent leur coût via le catalogue ;
   // celles chargées depuis dbf-armies.js gardent un coût verrouillé.
-  // Seules les lignes ajoutées dans l'app (isCustom) reçoivent le catalogue : leur coût
-  // suit la sélection. Une ligne chargée depuis dbf-armies.js a un coût verrouillé —
-  // lui proposer une liste annonçant « … · 16 pts » promettrait un prix jamais appliqué.
-  const typeHandler = t.isCustom
-    ? `selectCatalogType(${tIdx}, this.value)`
-    : `updateTroopField(${tIdx}, 'type', this.value)`;
-  const typeList = t.isCustom
-    ? ` onfocus="pickerOpen(this, 'troop', ${tIdx})"` +
-      ` oninput="pickerFill(this.value)"` +
-      ` onkeydown="pickerKey(event)"` +
-      ` onblur="pickerClose()"`
-    : "";
+  // TOUTES les lignes ouvrent le catalogue, pas seulement celles ajoutées dans
+  // l'app : il faut pouvoir changer le type d'une unité déjà présente sans en
+  // créer une nouvelle. Le coût suit la sélection partout, ce qui lève aussi
+  // l'ancien travers d'une liste annonçant un prix jamais appliqué.
+  const typeList =
+    ` onfocus="pickerOpen(this, 'troop', ${tIdx})"` +
+    ` oninput="pickerFill(this.value)"` +
+    ` onkeydown="pickerKey(event)"` +
+    ` onblur="pickerClose()"`;
 
   const minmax = t.isCustom
     ? `<input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${t.min}"
@@ -1692,8 +1730,8 @@ function troopRowHtml(t, tIdx) {
             onchange="updateTroopField(${tIdx}, 'name', this.value)" aria-label="Unit name">
         </div>
         <div class="c-type">
-          <input class="cell-input${t.isCustom ? " searchable" : ""}" type="text"${typeList}
-            value="${escapeHtml(t.type)}" onchange="${typeHandler}"
+          <input class="cell-input searchable" type="text"${typeList}
+            value="${escapeHtml(t.type)}" onchange="selectCatalogType(${tIdx}, this.value)"
             aria-label="Troop type" aria-expanded="false">
         </div>
         <div class="minmax" data-label="Min–Max">${minmax}</div>
@@ -1722,14 +1760,14 @@ function troopRowHtml(t, tIdx) {
 function subRowHtml(t, tIdx, s, sIdx) {
   const subPts = subPoints(s);
 
-  const typeField = s.isCustom
-    ? `<input class="cell-input sm searchable" type="text"
-         value="${escapeHtml(s.name)}" onchange="selectCatalogTrait(${tIdx}, ${sIdx}, this.value)"
-         onfocus="pickerOpen(this, 'trait', ${tIdx}, ${sIdx})" oninput="pickerFill(this.value)"
-         onkeydown="pickerKey(event)" onblur="pickerClose()"
-         aria-label="Trait" aria-expanded="false">`
-    : `<input class="cell-input sm" type="text" value="${escapeHtml(s.type)}"
-         onchange="updateSubField(${tIdx}, ${sIdx}, 'type', this.value)" aria-label="Trait type">`;
+  // Même principe que pour les troupes : le catalogue de traits est accessible
+  // sur toutes les options, y compris celles déjà présentes.
+  const typeField =
+    `<input class="cell-input sm searchable" type="text"
+       value="${escapeHtml(s.type)}" onchange="selectCatalogTrait(${tIdx}, ${sIdx}, this.value)"
+       onfocus="pickerOpen(this, 'trait', ${tIdx}, ${sIdx})" oninput="pickerFill(this.value)"
+       onkeydown="pickerKey(event)" onblur="pickerClose()"
+       aria-label="Trait" aria-expanded="false">`;
 
   const minmax = s.isCustom
     ? `<input class="mini num" type="number" inputmode="numeric" min="0" max="99" value="${s.min}"
@@ -1956,11 +1994,16 @@ function selectCatalogTrait(tIdx, sIdx, raw) {
   const { entry, label } = findTraitEntry(raw);
   const sub = troops[tIdx].subs[sIdx];
   if (entry) {
-    sub.name = entry.label;
     sub.type = entry.type;
     sub.mod = entry.mod;
+    // L'intitulé de la colonne 1 appartient à l'utilisateur : les armées du
+    // fichier y ont une formulation détaillée (« Upgrade Mage (per Level,
+    // Mage level 2 to 5) ») qu'il ne faut pas remplacer par le libellé
+    // générique du catalogue. On ne le remplit que s'il est encore vide ou
+    // laissé à sa valeur par défaut.
+    if (!sub.name || sub.name === "New Upgrade / Option") sub.name = entry.label;
   } else {
-    sub.name = label;
+    sub.type = label;            // saisie libre : le modificateur ne bouge pas
   }
   render();
 }
@@ -2118,6 +2161,16 @@ if (navigator.serviceWorker && location.protocol.indexOf("http") === 0) {
 applyTheme(document.documentElement.getAttribute("data-theme") || "light");
 applyPlatformCapabilities();
 initLibrary();
+
+// Le titre se replie sur un nombre de lignes variable selon la largeur :
+// on resuit le décalage collant à chaque changement de taille du bloc.
+syncHeaderOffset();
+if (window.ResizeObserver) {
+  const brand = document.querySelector(".brand");
+  if (brand) new ResizeObserver(syncHeaderOffset).observe(brand);
+} else {
+  window.addEventListener("resize", syncHeaderOffset);
+}
 </script>
 </body>
 </html>

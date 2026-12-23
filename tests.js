@@ -409,10 +409,17 @@ function v9Suite() {
     S.troops[idx].type === "Blades Bd (Solid)" && S.troops[idx].cost === 6);
   S.addSubOption(idx);
   S.selectCatalogTrait(idx, 0, "Upgrade to Elite   ·   +2 pts");
-  check("le trait stocké est propre", S.troops[idx].subs[0].name === "Upgrade to Elite",
-    JSON.stringify(S.troops[idx].subs[0].name));
   check("le modificateur est appliqué", S.troops[idx].subs[0].mod === 2);
   check("le type du trait est appliqué", S.troops[idx].subs[0].type === "Elite");
+  check("l'intitulé par défaut est rempli", S.troops[idx].subs[0].name === "Upgrade to Elite",
+    JSON.stringify(S.troops[idx].subs[0].name));
+  // un intitulé rédigé (ou venant du fichier d'armées) ne doit pas être écrasé
+  S.troops[idx].subs[0].name = "Mon intitulé à moi";
+  S.selectCatalogTrait(idx, 0, "Upgrade to Fear");
+  check("un intitulé existant est préservé",
+    S.troops[idx].subs[0].name === "Mon intitulé à moi", S.troops[idx].subs[0].name);
+  check("mais le trait change bien", S.troops[idx].subs[0].type === "Fear" &&
+    S.troops[idx].subs[0].mod === 1);
   check("le séparateur n'existe dans aucun label",
     !S.DBF_TROOP_CATALOG.concat(S.DBF_TRAIT_CATALOG).some(i => i.label.includes("·")));
 
@@ -420,21 +427,35 @@ function v9Suite() {
   S.selectCatalogType(idx, "Ma troupe maison");
   check("le texte libre est conservé", S.troops[idx].type === "Ma troupe maison");
   check("le coût ne bouge pas hors catalogue", S.troops[idx].cost === 6, S.troops[idx].cost);
-  S.selectCatalogTrait(idx, 0, "Mon option maison");
-  check("texte libre accepté sur un trait", S.troops[idx].subs[0].name === "Mon option maison");
+  const modAvant = S.troops[idx].subs[0].mod;
+  S.selectCatalogTrait(idx, 0, "Mon trait maison");
+  check("texte libre accepté sur un trait",
+    S.troops[idx].subs[0].type === "Mon trait maison", S.troops[idx].subs[0].type);
+  check("le modificateur ne bouge pas hors catalogue",
+    S.troops[idx].subs[0].mod === modAvant, S.troops[idx].subs[0].mod + " vs " + modAvant);
 
-  section("Catalogue proposé seulement là où le coût peut suivre");
+  section("Le catalogue est accessible sur TOUTE ligne");
+  // Regression : le sélecteur avait été restreint aux lignes ajoutées dans
+  // l'app, ce qui empêchait de changer le type d'une unité déjà présente —
+  // il fallait en créer une nouvelle pour retrouver la liste.
   S.switchArmy("necromancer");
-  check("les lignes verrouillées n'ouvrent pas le sélecteur",
-    !els.mythicContainer.innerHTML.includes("pickerOpen(this, 'troop'"));
-  S.addTroop(true);
-  check("les lignes ajoutées l'ouvrent",
-    els.mythicContainer.innerHTML.includes("pickerOpen(this, 'troop'"));
-  S.addSubOption(S.troops.length - 1);
-  check("les options ajoutées ouvrent le sélecteur de traits",
-    els.mythicContainer.innerHTML.includes("pickerOpen(this, 'trait'"));
+  const pickers = (els.mythicContainer.innerHTML.match(/pickerOpen\(this, 'troop'/g) || []).length;
+  check("chaque unité existante ouvre le sélecteur",
+    pickers === S.troops.length, pickers + " sélecteurs pour " + S.troops.length + " unités");
+  const traitPickers = (els.mythicContainer.innerHTML.match(/pickerOpen\(this, 'trait'/g) || []).length;
+  const nbSubs = S.troops.reduce((n, t) => n + t.subs.length, 0);
+  check("chaque option existante ouvre le sélecteur de traits",
+    traitPickers === nbSubs, traitPickers + " sélecteurs pour " + nbSubs + " options");
   check("plus aucun <datalist> dans la page",
     !els.mythicContainer.innerHTML.includes("list=\"catalog"));
+
+  section("Changer le type d'une unité existante applique son coût");
+  const avant = { type: S.troops[2].type, cost: S.troops[2].cost };
+  S.selectCatalogType(2, "Dragon Dg (Solid)");
+  check("le type est remplacé", S.troops[2].type === "Dragon Dg (Solid)", S.troops[2].type);
+  check("le coût suit le catalogue", S.troops[2].cost === 15,
+    avant.cost + " -> " + S.troops[2].cost);
+  check("sans passer par l'ajout d'une nouvelle ligne", S.troops.length === 11, S.troops.length);
 
   section("Panneau de validation");
   S.troops[S.troops.length - 1].min = 2;

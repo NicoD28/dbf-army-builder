@@ -195,6 +195,28 @@ const AUDIT = `(() => {
     });
     const audit = JSON.parse(result.value);
     audit.appareil = `${d.name} (${d.w}x${d.h} @${d.dpr}x)`;
+
+    // L'en-tete collant une fois la page defilee : le bloc titre doit etre
+    // parti, les compteurs et la jauge rester visibles. Avant ce reglage il
+    // occupait 34% d'un ecran d'iPhone SE, en permanence.
+    await cdp.send("Runtime.evaluate", { expression: "window.scrollTo(0, 1500)" });
+    await sleep(400);
+    const colle = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `JSON.stringify((() => {
+        const bar = document.querySelector(".topbar").getBoundingClientRect();
+        const sc = document.querySelector(".scoreboard").getBoundingClientRect();
+        const rail = document.querySelector(".budget-rail").getBoundingClientRect();
+        const occupe = Math.max(0, Math.round(bar.bottom));
+        return {
+          occupe,
+          pct: Math.round(occupe / innerHeight * 100),
+          compteurs: sc.top >= -1 && sc.bottom <= innerHeight + 1,
+          jauge: rail.top >= -1 && rail.bottom <= innerHeight + 1,
+        };
+      })())`,
+    });
+    audit.entete = JSON.parse(colle.result.value);
     resultats.push(audit);
 
     const shot = await cdp.send("Page.captureScreenshot", {
@@ -229,6 +251,11 @@ const AUDIT = `(() => {
     ok("l'application a demarre",
       r.app.roster === true && Number(r.app.cartes) > 0 && Number(r.app.total) > 0,
       `roster="${r.app.roster}" cartes=${r.app.cartes} total=${r.app.total}`);
+    ok(`en-tete collant <= 15% de l'ecran apres defilement (${r.entete.pct}%)`,
+      r.entete.pct <= 15, r.entete.occupe + "px");
+    ok("compteurs et jauge restent visibles",
+      r.entete.compteurs && r.entete.jauge,
+      `compteurs=${r.entete.compteurs} jauge=${r.entete.jauge}`);
     console.log("        total " + r.app.total + " pts, " + r.app.stands +
       " stands, " + r.app.cartes + " cartes | bouton fichier : " + r.app.boutonFichier +
       " | hauteur de page " + r.hauteur + "px");
