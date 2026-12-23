@@ -1,0 +1,241 @@
+// mobile-audit.js — Audit de l'interface mobile via le protocole DevTools.
+//
+// Emule de vrais appareils : dimensions, densite de pixels, evenements
+// tactiles, pointer:coarse et hover:none. Verifie l'absence de debordement
+// horizontal, la taille des cibles tactiles, les polices sous 16px (qui
+// declenchent le zoom iOS sans retour possible), et que l'application demarre.
+//
+// PREREQUIS : Chrome lance avec un port de debogage ET UN PROFIL VIERGE.
+// Sans profil vierge, le service worker sert sa copie en cache et l'audit
+// testerait l'ancienne version. Sous PowerShell :
+//
+//   & "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless=new `
+//       --disable-gpu --remote-debugging-port=9222 `
+//       --user-data-dir="$env:TEMP\chrome-audit-neuf" about:blank
+//
+// Puis :
+//   node mobile-audit.js                                           # site publie
+//   node mobile-audit.js http://localhost:8080/dbf-list-builder-v9.html
+//
+// Code de sortie 0 si tout passe. Captures pleine page dans ./shots-mobile/.
+
+
+const fs = require("fs");
+const path = require("path");
+
+const URL_CIBLE = process.argv[2] ||
+  "https://nicod28.github.io/dbf-army-builder/dbf-list-builder-v9.html";
+const PORT = 9222;
+const SHOTS = path.join(__dirname, "shots-mobile");
+
+const DEVICES = [
+  { name: "Galaxy S8+",    w: 360, h: 740,  dpr: 4     },  // l'un des plus etroits encore courants
+  { name: "iPhone SE",     w: 375, h: 667,  dpr: 2     },
+  { name: "iPhone 14 Pro", w: 393, h: 852,  dpr: 3     },
+  { name: "Pixel 7",       w: 412, h: 915,  dpr: 2.625 },
+  { name: "iPad mini",     w: 768, h: 1024, dpr: 2     },
+];
+
+const UA_MOBILE = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
+  "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+
+/* ------------------------------------------------------------------ */
+/* Client CDP minimal                                                  */
+/* ------------------------------------------------------------------ */
+class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener("message", ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+      } else if (msg.method) {
+        (this.listeners.get(msg.method) || []).forEach(fn => fn(msg.params));
+      }
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  once(method) {
+    return new Promise(resolve => {
+      const fn = p => {
+        const arr = this.listeners.get(method).filter(f => f !== fn);
+        this.listeners.set(method, arr);
+        resolve(p);
+      };
+      if (!this.listeners.has(method)) this.listeners.set(method, []);
+      this.listeners.get(method).push(fn);
+    });
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ------------------------------------------------------------------ */
+/* Script d'audit execute DANS la page                                 */
+/* ------------------------------------------------------------------ */
+const AUDIT = `(() => {
+  const vw = document.documentElement.clientWidth;
+  const sw = document.documentElement.scrollWidth;
+
+  const nom = el => el.tagName.toLowerCase() +
+    (el.id ? "#" + el.id : "") +
+    (typeof el.className === "string" && el.className.trim()
+      ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "");
+
+  // 1. debordement horizontal
+  const deborde = [...document.querySelectorAll("body *")]
+    .filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && (r.right > vw + 1 || r.left < -1);
+    })
+    .map(el => ({ sel: nom(el), right: Math.round(el.getBoundingClientRect().right) }))
+    .slice(0, 8);
+
+  // 2. cibles tactiles : on tient compte de la zone etendue via ::after
+  const interactifs = [...document.querySelectorAll("button, a[href], input, select, textarea, [onclick]")]
+    .filter(el => el.offsetParent !== null || el.getClientRects().length);
+  const petites = [];
+  interactifs.forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const ap = getComputedStyle(el, "::after");
+    const aw = parseFloat(ap.width) || 0;
+    const ah = parseFloat(ap.height) || 0;
+    const w = Math.max(r.width, ap.content !== "none" ? aw : 0);
+    const h = Math.max(r.height, ap.content !== "none" ? ah : 0);
+    // Un lien pose dans une phrase est exempte du minimum de 44px : sa taille
+    // est contrainte par l'interlignage du texte (WCAG 2.5.8, exception inline).
+    // On lui applique le plancher absolu de 24px au lieu de 40.
+    const enLigne = el.tagName === "A" &&
+      el.parentElement && /^(P|SPAN|LI|TD)$/.test(el.parentElement.tagName);
+    const seuil = enLigne ? 24 : 40;
+    if (w < seuil || h < seuil) {
+      petites.push({ sel: nom(el), w: Math.round(w), h: Math.round(h), seuil });
+    }
+  });
+
+  // 3. champs sous 16px : iOS zoome au focus et ne revient jamais
+  const champs = [...document.querySelectorAll("input, select, textarea")];
+  const zoomants = champs
+    .map(el => ({ sel: nom(el), fs: parseFloat(getComputedStyle(el).fontSize) }))
+    .filter(x => x.fs < 16);
+
+  // 4. etat des media queries
+  const mq = {
+    coarse: matchMedia("(pointer: coarse)").matches,
+    noHover: matchMedia("(hover: none)").matches,
+    sombre: matchMedia("(prefers-color-scheme: dark)").matches,
+  };
+
+  // 5. l'application a-t-elle demarre ?
+  const app = {
+    total: (document.getElementById("totalPointsDisplay") || {}).textContent,
+    stands: (document.getElementById("totalStandsDisplay") || {}).textContent,
+    cartes: document.querySelectorAll(".troop-card").length,
+    roster: ((document.getElementById("rosterOutput") || {}).value || "").startsWith("ARMY:"),
+    boutonFichier: (() => {
+      const b = document.getElementById("saveToFileBtn");
+      return b ? (getComputedStyle(b).display === "none" ? "masque" : "visible") : "absent";
+    })(),
+  };
+
+  // 6. hauteur totale : combien de defilement pour l'armee ouverte
+  const hauteur = document.documentElement.scrollHeight;
+
+  return JSON.stringify({ vw, sw, deborde, petites: petites.slice(0, 10),
+    nbPetites: petites.length, nbInteractifs: interactifs.length,
+    zoomants, mq, app, hauteur });
+})()`;
+
+/* ------------------------------------------------------------------ */
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+
+  const liste = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  const page = liste.find(t => t.type === "page");
+  if (!page) throw new Error("aucune cible 'page' dans Chrome");
+
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((res, rej) => {
+    ws.addEventListener("open", res);
+    ws.addEventListener("error", rej);
+  });
+  const cdp = new CDP(ws);
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+
+  const resultats = [];
+
+  for (const d of DEVICES) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: d.w, height: d.h, deviceScaleFactor: d.dpr, mobile: true,
+      screenOrientation: { type: "portraitPrimary", angle: 0 },
+    });
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await cdp.send("Emulation.setUserAgentOverride", { userAgent: UA_MOBILE });
+
+    const charge = cdp.once("Page.loadEventFired");
+    await cdp.send("Page.navigate", { url: URL_CIBLE });
+    await charge;
+    await sleep(900);                       // laisser le rendu se stabiliser
+
+    const { result } = await cdp.send("Runtime.evaluate", {
+      expression: AUDIT, returnByValue: true, awaitPromise: false,
+    });
+    const audit = JSON.parse(result.value);
+    audit.appareil = `${d.name} (${d.w}x${d.h} @${d.dpr}x)`;
+    resultats.push(audit);
+
+    const shot = await cdp.send("Page.captureScreenshot", {
+      format: "png", captureBeyondViewport: true,
+    });
+    const nomFichier = d.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".png";
+    fs.writeFileSync(path.join(SHOTS, nomFichier), Buffer.from(shot.data, "base64"));
+  }
+
+  ws.close();
+  fs.writeFileSync(path.join(SHOTS, "rapport.json"), JSON.stringify(resultats, null, 2));
+
+  /* ---------------- restitution ---------------- */
+  let echecs = 0;
+  for (const r of resultats) {
+    console.log("\n\x1b[1m" + r.appareil + "\x1b[0m");
+    const ok = (label, cond, detail) => {
+      if (cond) console.log("   \x1b[32mok\x1b[0m   " + label);
+      else { echecs++; console.log("   \x1b[31mNON\x1b[0m  " + label + (detail ? "  -> " + detail : "")); }
+    };
+    ok("emulation tactile active (pointer: coarse)", r.mq.coarse);
+    ok("pas de survol simule (hover: none)", r.mq.noHover);
+    ok("aucun debordement horizontal",
+      r.sw <= r.vw + 1 && r.deborde.length === 0,
+      r.sw > r.vw ? `scrollWidth ${r.sw} > ${r.vw}` : r.deborde.map(d => d.sel).join(", "));
+    ok("aucun champ sous 16px (pas de zoom iOS)",
+      r.zoomants.length === 0,
+      r.zoomants.map(z => z.sel + "=" + z.fs + "px").join(", "));
+    ok(`toutes les cibles tactiles >= 40px (${r.nbInteractifs} elements)`,
+      r.nbPetites === 0,
+      r.nbPetites + " trop petites : " + r.petites.map(p => `${p.sel} ${p.w}x${p.h} (min ${p.seuil})`).join(", "));
+    ok("l'application a demarre",
+      r.app.roster === true && Number(r.app.cartes) > 0 && Number(r.app.total) > 0,
+      `roster="${r.app.roster}" cartes=${r.app.cartes} total=${r.app.total}`);
+    console.log("        total " + r.app.total + " pts, " + r.app.stands +
+      " stands, " + r.app.cartes + " cartes | bouton fichier : " + r.app.boutonFichier +
+      " | hauteur de page " + r.hauteur + "px");
+  }
+  console.log("\n" + "-".repeat(62));
+  console.log(echecs === 0
+    ? "\x1b[32mAucun probleme detecte sur les " + resultats.length + " appareils\x1b[0m"
+    : "\x1b[31m" + echecs + " probleme(s) detecte(s)\x1b[0m");
+  process.exit(echecs === 0 ? 0 : 1);
+})().catch(e => { console.error("ERREUR :", e.message); process.exit(2); });

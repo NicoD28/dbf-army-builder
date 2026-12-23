@@ -9,3 +9,6 @@ $RECYCLE.BIN/
 *.csv
 dbf_army_library.json
 !CLAUDE.md
+
+# Captures produites par mobile-audit.js
+shots-mobile/
