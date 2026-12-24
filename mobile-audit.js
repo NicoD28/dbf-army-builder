@@ -125,11 +125,15 @@ const AUDIT = `(() => {
     }
   });
 
-  // 3. champs sous 16px : iOS zoome au focus et ne revient jamais
+  // 3. champs sous 16px : iOS zoome au focus et ne revient jamais.
+  //    Les champs en lecture seule sont exclus : on n'y saisit rien, ils
+  //    n'ouvrent pas le clavier, et l'apercu du roster a besoin d'une petite
+  //    police pour que ses lignes ne se brisent pas. Ils sont tout de meme
+  //    listes a part, pour rester visibles.
   const champs = [...document.querySelectorAll("input, select, textarea")];
-  const zoomants = champs
-    .map(el => ({ sel: nom(el), fs: parseFloat(getComputedStyle(el).fontSize) }))
-    .filter(x => x.fs < 16);
+  const mesurer = el => ({ sel: nom(el), fs: parseFloat(getComputedStyle(el).fontSize) });
+  const zoomants = champs.filter(el => !el.readOnly).map(mesurer).filter(x => x.fs < 16);
+  const exceptions = champs.filter(el => el.readOnly).map(mesurer).filter(x => x.fs < 16);
 
   // 4. etat des media queries
   const mq = {
@@ -209,7 +213,7 @@ const AUDIT = `(() => {
 
   return JSON.stringify({ vw, sw, deborde, petites: petites.slice(0, 10),
     nbPetites: petites.length, nbInteractifs: interactifs.length,
-    zoomants, mq, app, croix, desalignees, icone, hauteur });
+    zoomants, exceptions, mq, app, croix, desalignees, icone, hauteur });
 })()`;
 
 /* ------------------------------------------------------------------ */
@@ -296,9 +300,13 @@ const AUDIT = `(() => {
     ok("aucun debordement horizontal",
       r.sw <= r.vw + 1 && r.deborde.length === 0,
       r.sw > r.vw ? `scrollWidth ${r.sw} > ${r.vw}` : r.deborde.map(d => d.sel).join(", "));
-    ok("aucun champ sous 16px (pas de zoom iOS)",
+    ok("aucun champ de SAISIE sous 16px (pas de zoom iOS)",
       r.zoomants.length === 0,
       r.zoomants.map(z => z.sel + "=" + z.fs + "px").join(", "));
+    if (r.exceptions.length) {
+      console.log("        exception assumee (lecture seule, pas de clavier) : " +
+        r.exceptions.map(z => z.sel + "=" + z.fs + "px").join(", "));
+    }
     ok(`toutes les cibles tactiles >= 40px (${r.nbInteractifs} elements)`,
       r.nbPetites === 0,
       r.nbPetites + " trop petites : " + r.petites.map(p => `${p.sel} ${p.w}x${p.h} (min ${p.seuil})`).join(", "));

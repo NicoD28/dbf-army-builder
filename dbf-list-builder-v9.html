@@ -1064,9 +1064,19 @@ textarea.input {
      sur input (0,0,1), un sélecteur d'élément seul laisserait les champs
      de métadonnées à 13px. */
   input, textarea, select,
-  .input, .select, .preview-out, .minmax .mini,
+  .input, .select, .minmax .mini,
   .cell-input, .cell-input.name, .cell-input.sm {
     font-size: 16px;
+  }
+
+  /* Exception volontaire : l'aperçu du roster. À 16px monospace sur 375px de
+     large, chaque ligne se brisait en deux ou trois. Il est en lecture seule
+     et dispose de son bouton « Copy Roster », donc on n'a pas besoin d'y
+     entrer au doigt — la règle anti-zoom iOS ne lui apporte rien. */
+  .preview-out {
+    font-size: 11px;
+    line-height: 1.5;
+    padding: 10px;
   }
 
   /* 44px : taille de cible tactile recommandée. Les boutons gardent leur
