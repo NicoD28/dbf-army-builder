@@ -965,6 +965,56 @@ textarea.input {
 }
 
 /* ============================================================
+   Avis persistant
+
+   Pour ce qu'un toast de 2,6s ne peut pas porter : une explication que
+   l'utilisateur doit avoir le temps de lire, et des instructions a suivre.
+   ============================================================ */
+.notice {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 250;
+  transform: translateX(-50%);
+  width: min(470px, calc(100vw - 28px));
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
+  padding: 15px 17px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.notice h4 {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.notice p {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+.notice p:last-of-type { margin-bottom: 12px; }
+.notice strong { color: var(--text); font-weight: 620; }
+.notice code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.notice-actions { display: flex; justify-content: flex-end; }
+
+@media (pointer: coarse) {
+  .notice p { font-size: 13.5px; }
+}
+
+/* ============================================================
    Toast
    ============================================================ */
 .toast {
@@ -1420,6 +1470,25 @@ function toggleSection(id) {
 /* ============================================================
    Toast feedback
    ============================================================ */
+// Avis persistant, pour ce qu'un toast ne peut pas porter : il reste a l'écran
+// jusqu'à ce que l'utilisateur le ferme.
+function showNotice(titre, corpsHtml) {
+  closeNotice();
+  const el = document.createElement("div");
+  el.id = "notice";
+  el.className = "notice";
+  el.setAttribute("role", "status");
+  el.innerHTML =
+    `<h4>${escapeHtml(titre)}</h4>${corpsHtml}` +
+    `<div class="notice-actions"><button class="btn" onclick="closeNotice()">Got it</button></div>`;
+  document.body.appendChild(el);
+}
+
+function closeNotice() {
+  const el = document.getElementById("notice");
+  if (el) el.remove();
+}
+
 let toastTimer = null;
 function showFeedback(msg) {
   const el = document.getElementById("toast");
@@ -1702,7 +1771,14 @@ async function saveToArmiesFile() {
     }
   }
 
-  // Fallback téléchargement classique si le navigateur ne supporte pas l'écriture directe
+  // Repli par téléchargement quand l'écriture directe n'existe pas.
+  //
+  // Firefox ne supporte pas l'API File System Access — position officielle de
+  // Mozilla : rejetée comme « harmful » — et Safari non plus. Aucune API web
+  // ne permet alors d'écraser un fichier : le suffixe (1), (2) est décidé par
+  // le gestionnaire de téléchargements, hors de portée de la page. On explique
+  // donc le réglage navigateur qui rétablit le comportement voulu, dans un
+  // avis persistant plutôt qu'un toast de 2,6s.
   const blob = new Blob([fileContent], { type: "text/javascript;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1712,7 +1788,15 @@ async function saveToArmiesFile() {
   URL.revokeObjectURL(url);
   applyPromotion();
   render();
-  showFeedback(`Downloaded dbf-armies.js with "${name}"`);
+  showNotice("Downloaded — this browser cannot overwrite the file",
+    `<p><strong>dbf-armies.js</strong> was saved with "${escapeHtml(name)}" to your downloads
+       folder. Firefox and Safari do not let a web page write over an existing file, so a
+       second copy is named <code>dbf-armies(1).js</code>.</p>
+     <p><strong>To replace the file directly:</strong> turn on
+       <em>Always ask you where to save files</em> in your browser's download settings.
+       The save dialog then lets you pick the existing <code>dbf-armies.js</code> and
+       confirm the replacement.</p>
+     <p>Chrome and Edge write the file in place, without this step.</p>`);
 }
 
 function createNewArmy() {

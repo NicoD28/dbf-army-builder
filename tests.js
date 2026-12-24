@@ -539,6 +539,22 @@ function v9Suite() {
   check("le noyau expose les capacités plateforme",
     typeof S.canWriteLibraryFile === "function" && typeof S.isTouchPrimary === "function");
 
+  section("Repli téléchargement : l'utilisateur est informé");
+  // Firefox et Safari ne supportent pas l'API File System Access (position
+  // Mozilla : rejetée comme « harmful »). Aucune API web ne permet alors
+  // d'écraser un fichier : le suffixe (1), (2) vient du navigateur. L'app
+  // doit expliquer le réglage qui rétablit l'écrasement, et le faire dans un
+  // avis persistant — un toast de 2,6s ne suffit pas à lire des instructions.
+  check("un avis persistant existe", typeof S.showNotice === "function");
+  check("il est refermable", typeof S.closeNotice === "function");
+  const pageHtml = fs.readFileSync(path.join(DIR, V9), "utf8");
+  check("le repli ouvre un avis, pas un toast",
+    /showNotice\("Downloaded — this browser cannot overwrite/.test(pageHtml));
+  check("le réglage navigateur est indiqué",
+    pageHtml.includes("Always ask you where to save files"));
+  check("le comportement de Chrome est précisé",
+    /Chrome and Edge write the file in place/.test(pageHtml));
+
   section("Retour utilisateur");
   S.showFeedback("message de test");
   check("le toast affiche le message", els.toast.textContent === "message de test");
